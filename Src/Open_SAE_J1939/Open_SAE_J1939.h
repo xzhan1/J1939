@@ -11,10 +11,10 @@
 #ifndef OPEN_SAE_J1939_OPEN_SAE_J1939_H_
 #define OPEN_SAE_J1939_OPEN_SAE_J1939_H_
 
-/* Enum and structs */
+/* 枚举与结构体 */
 #include "Structs.h"										/* 数据结构与全局宏，所有层都依赖它，必须最先包含 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../SAE_J1939/SAE_J1939-71_Application_Layer/Application_Layer.h"		/* 应用层：标识符读写、VIN 等业务数据 */
 #include "../SAE_J1939/SAE_J1939-73_Diagnostics_Layer/Diagnostics_Layer.h"		/* 诊断层：DM1/DM2/DM3/DM14/DM15/DM16 故障码与内存访问 */
 #include "../SAE_J1939/SAE_J1939-81_Network_Management_Layer/Network_Management_Layer.h"	/* 网络管理层：地址声明、地址冲突、命令式改地址 */
@@ -25,7 +25,7 @@ extern "C" {											/* 用 C++ 编译时按 C 的符号规则链接，避免�
 #endif
 
 
-/* Enum for the supported functionality */
+/* 本库支持的功能枚举 */
 typedef enum {											/* Listen_For_Messages 的返回值：告诉上层“这一帧被我归到哪一类了”，方便做分发 */
 	RX_MSG_NONE = 0,									/* 没有新报文（缓冲里没有东西可处理） */
     RX_MSG_ACK,											/* 收到应答 ACK（0xE800） */
@@ -55,17 +55,17 @@ typedef enum {											/* Listen_For_Messages 的返回值：告诉上层“�
     RX_MSG_UNKNOWN										 /* 认不出来，来源未知 */
 } ENUM_J1939_RX_MSG;
 
-/* This functions must be called all the time, or be placed inside an interrupt listener */
+/* 这些函数要一直调用（放在主循环里），或放进中断/监听任务中 */
 ENUM_J1939_RX_MSG Open_SAE_J1939_Listen_For_Messages(J1939 *j1939);	/* 主循环里反复调用，或 CAN 接收中断里调用：从硬件取一帧，解析并分发到对应层 */
 
-/* This function should ONLY be called at your ECU startup */
+/* 这个函数只应在 ECU 启动时调用一次 */
 bool Open_SAE_J1939_Startup_ECU(J1939* j1939);			/* 上电时调用一次：装填 NAME、申请地址、把本机信息从存储里读回来 */
 
-/* This function should ONLY be called at your ECU closedown */
+/* 这个函数只应在 ECU 关闭时调用一次 */
 bool Open_SAE_J1939_Closedown_ECU(J1939* j1939);		/* 下电前调用一次：把本机信息写进存储，避免下次上电重新声明地址 */
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* OPEN_SAE_J1939_OPEN_SAE_J1939_H_ */
+#endif /* 头文件保护宏 OPEN_SAE_J1939_OPEN_SAE_J1939_H_ */

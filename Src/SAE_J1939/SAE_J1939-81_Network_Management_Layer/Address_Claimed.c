@@ -16,26 +16,20 @@
 
 #include "Network_Management_Layer.h"								/* 网络管理层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../SAE_J1939-21_Transport_Layer/Transport_Layer.h"		/* 发 REQUEST 要用 */
 #include "../../Hardware/Hardware.h"								/* 硬件发送 */
 
-/*
- * Send request address claimed to other ECU. Every time we asking addresses from other ECU, then we clear our storage of other ECU
- * PGN: 0x00EE00 (60928)
- */
+/* * 向其他 ECU 发送地址声明请求。每次询问别人地址时，先清空本机保存的地址表 * PGN: 0x00EE00 (60928) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Request_Address_Claimed(J1939 *j1939, uint8_t DA) {
-	/* Delete all addresses by setting them to broadcast address and set the counters to 0 */
+	/* 把所有地址置为广播地址、计数器归零，相当于清空地址表 */
 	memset(j1939->other_ECU_address, 0xFF, 0xFF);					/* 255 个槽位全部填 0xFF（空），准备重新收集 */
 	j1939->number_of_cannot_claim_address = 0;						/* 声明失败计数清零 */
 	j1939->number_of_other_ECU = 0;									/* 已知 ECU 个数清零 */
 	return SAE_J1939_Send_Request(j1939, DA, PGN_ADDRESS_CLAIMED);	/* 发请求：请把你们的 NAME 报一遍（DA=0xFF 就是全网） */
 }
 
-/*
- * Response the request address claimed about this ECU to all ECU - Broadcast. This function must be called at the ECU start up according to J1939 standard
- * PGN: 0x00EE00 (60928)
- */
+/* * 向所有 ECU 广播本机的地址声明。按 J1939 标准，这个函数必须在 ECU 启动时调用 * PGN: 0x00EE00 (60928) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Address_Claimed(J1939 *j1939) {
 	uint32_t ID = (0x18EEFF << 8) | j1939->information_this_ECU.this_ECU_address;	/* 0x18=优先级 6，0xEE=PF，0xFF=广播目标，末字节本机源地址 */
 	uint8_t data[8];												/* 8 字节 NAME */
@@ -50,17 +44,14 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Address_Claimed(J1939 *j1939)
 	return CAN_Send_Message(ID, data);								/* 广播出去 */
 }
 
-/*
- * Store the address claimed information about other ECU
- * PGN: 0x00EE00 (60928)
- */
+/* * 存放其他 ECU 的地址声明信息 * PGN: 0x00EE00 (60928) */
 void SAE_J1939_Read_Response_Request_Address_Claimed(J1939 *j1939, uint8_t SA, uint8_t data[]) {
-	/* Check if it's the same address */
+	/* 判断是不是同一个地址 */
 	if(j1939->information_this_ECU.this_ECU_address == SA){			/* 有人用了和我一样的地址 → 地址冲突 */
 		SAE_J1939_Send_Address_Not_Claimed(j1939);					/* 先报告“我声明不了”，严格实现应再比较 NAME 决定谁让路 */
 	}
 
-	/* If not, then store the temporary information */
+	/* 如果不是，就把信息先存到临时区 */
 	j1939->from_other_ecu_name.identity_number = ((data[2] & 0b00011111) << 16) | (data[1] << 8) | data[0];	/* 还原 21 位编号：字节 2 的低 5 位是高位 */
 	j1939->from_other_ecu_name.manufacturer_code = (data[3] << 3) | (data[2] >> 5);						/* 还原 11 位制造商代码 */
 	j1939->from_other_ecu_name.function_instance = data[4] >> 3;										/* 取高 5 位 */
@@ -71,7 +62,7 @@ void SAE_J1939_Read_Response_Request_Address_Claimed(J1939 *j1939, uint8_t SA, u
 	j1939->from_other_ecu_name.industry_group = (data[7] >> 4) & 0b0111;								/* 中间 3 位 */
 	j1939->from_other_ecu_name.vehicle_system_instance = data[7] & 0b00001111;							/* 低 4 位 */
 	j1939->from_other_ecu_name.from_ecu_address = SA;													/* 这份 NAME 属于哪个源地址 */
-	/* Remember the source address of the ECU */
+	/* 记住这个 ECU 的源地址 */
 	bool exist = false;												/* 先假设这个地址没见过 */
 	uint8_t i;
 	for (i = 0; i < j1939->number_of_other_ECU; i++){				/* 在已知地址表里查一遍 */
@@ -80,6 +71,6 @@ void SAE_J1939_Read_Response_Request_Address_Claimed(J1939 *j1939, uint8_t SA, u
 		}
 	}
 	if (!exist){
-		j1939->other_ECU_address[j1939->number_of_other_ECU++] = SA;	/* For every new ECU address, count how many ECU */	/* 新地址追加到表尾，并让计数 +1 */
+		j1939->other_ECU_address[j1939->number_of_other_ECU++] = SA;		/* 新地址追加到表尾，并让计数 +1 */
 	}
 }

@@ -16,16 +16,16 @@
  * 这样在 PC 上不接硬件也能跑通逻辑、做单元测试。
  */
 
- /* Layer */
+ /* 分层 */
 #include "Hardware.h"										/* 平台宏与函数声明 */
 
-/* This is a call back function e.g listener, that will be called once SAE J1939 data is going to be sent */
+/* 这是一个回调函数（监听器）：J1939 数据即将发送时会被调用 */
 static void (*Callback_Function_Send)(uint32_t, uint8_t, uint8_t[]) = NULL;			/* 发送回调：参数是 ID、长度、数据 */
 static void (*Callback_Function_Read)(uint32_t*, uint8_t[], bool*) = NULL;			/* 接收回调：驱动把 ID/数据/有无新报文回填给协议栈 */
 static void (*Callback_Function_Traffic)(uint32_t, uint8_t, uint8_t[], bool) = NULL;	/* 抓包回调：收到/发出每一帧都会通知你，调试神器 */
 static void (*Callback_Function_Delay_ms)(uint8_t) = NULL;							/* 延时回调：没有系统延时函数时由用户提供 */
 
-/* Platform independent library headers for CAN */
+/* CAN 平台无关层头文件 */
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
 #include "main.h"											/* STM32 HAL 工程的主头文件，里面有 CAN_HandleTypeDef 等定义 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
@@ -37,12 +37,12 @@ static void (*Callback_Function_Delay_ms)(uint8_t) = NULL;							/* 延时回调
 #elif OPENSAE_J1939_TARGET_PLATFORM == QT_USB
 #include "CAN_to_USB/can_to_usb.h"							/* PC + USB-CAN 盒的驱动头文件 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == INTERNAL_CALLBACK
-/* Nothing here because else statement should not be running */	/* 回调模式：不需要任何平台头文件 */
+	/* 回调模式：不需要任何平台头文件 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == SOCKETCAN
 #include <unistd.h>											/* usleep 声明 */
 #include "SocketCAN.h"										/* SocketCAN 收发的封装 */
 #else
-/* Internal fields */
+/* 内部字段：本库自己维护，上层不要直接改 */
 static bool internal_new_message[256] = { false };			/* 256 个槽位的"有没有新报文"标志，循环使用 */
 static uint8_t internal_data[256 * 8] = { 0 };				/* 256 帧 × 8 字节的数据区 */
 static uint8_t internal_DLC[256] = { 0 };					/* 每帧的实际长度 */
@@ -50,7 +50,7 @@ static uint32_t internal_ID[256] = { 0 };					/* 每帧的 ID */
 static uint8_t buffer_index_transmit = 0;					/* 发送写指针，0~255 循环 */
 static uint8_t buffer_index_receive = 0;					/* 接收读指针，0~255 循环 */
 
-/* Internal functions */
+/* 内部函数：仅供本库内部调用，应用层不必直接用 */
 static ENUM_J1939_STATUS_CODES Internal_Transmit(uint32_t ID, uint8_t data[], uint8_t DLC) {
 	internal_ID[buffer_index_transmit] = ID;				/* 存 ID */
 	internal_DLC[buffer_index_transmit] = DLC;				/* 存长度 */
@@ -64,12 +64,12 @@ static ENUM_J1939_STATUS_CODES Internal_Transmit(uint32_t ID, uint8_t data[], ui
 		}
 	}
 	internal_new_message[buffer_index_transmit] = true;		/* 标记这个槽有数据可读 */
-	buffer_index_transmit++;									/* When this is 256, then it will be come 0 again */	/* uint8_t 自增到 256 自动回绕成 0，形成环形缓冲 */
+	buffer_index_transmit++;										/* uint8_t 自增到 256 自动回绕成 0，形成环形缓冲 */
 	return STATUS_SEND_OK;									/* 内存发送永远成功 */
 }
 
 static void Internal_Receive(uint32_t* ID, uint8_t data[], bool* is_new_message) {
-	/* Do a quick check if we are going to read message that have no data */
+	/* 先快速判断这帧有没有数据（DLC=0），没有就不解析 */
 	if (internal_new_message[buffer_index_receive] == false) {	/* 当前读位置没有数据 */
 		*is_new_message = false;							/* 告诉调用者"没有新报文" */
 		return;
@@ -83,10 +83,10 @@ static void Internal_Receive(uint32_t* ID, uint8_t data[], bool* is_new_message)
 		}
 	}
 	*is_new_message = internal_new_message[buffer_index_receive];	/* 标记有新报文 */
-	/* Reset */
+	/* 复位 */
 	internal_new_message[buffer_index_receive] = false;		/* 读走即消费，避免重复处理 */
 	internal_DLC[buffer_index_receive] = 0;					/* 长度清零 */
-	buffer_index_receive++;									/* When this is 256, then it will be come 0 again */	/* 读指针前进，256 自动回绕 */
+	buffer_index_receive++;										/* 读指针前进，256 自动回绕 */
 }
 #endif
 
@@ -94,92 +94,90 @@ ENUM_J1939_STATUS_CODES CAN_Send_Message(uint32_t ID, uint8_t data[]) {
 	ENUM_J1939_STATUS_CODES status = STATUS_SEND_BUSY;		/* 默认值"忙"，任何分支都会覆盖它 */
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
 	CAN_TxHeaderTypeDef TxHeader;							/* STM32 HAL 的发送帧头结构体 */
-	TxHeader.DLC = 8;											/* Here we are sending 8 bytes */	/* 普通帧固定 8 字节 */
-	TxHeader.RTR = CAN_RTR_DATA;								/* Data frame */	/* 数据帧（不是远程帧） */
-	TxHeader.IDE = CAN_ID_EXT;									/* We want to send an extended ID */	/* 用 29 位扩展帧，J1939 必须 */
+	TxHeader.DLC = 8;												/* 普通帧固定 8 字节 */
+	TxHeader.RTR = CAN_RTR_DATA;									/* 数据帧（不是远程帧） */
+	TxHeader.IDE = CAN_ID_EXT;										/* 用 29 位扩展帧，J1939 必须 */
 	TxHeader.TransmitGlobalTime = DISABLE;					/* 不打时间戳 */
 	TxHeader.ExtId = ID;									/* 填入 29 位 ID */
-	TxHeader.StdId = 0x00; 										/* Not used */	/* 扩展帧下标准 ID 不用 */
+	TxHeader.StdId = 0x00; 											/* 扩展帧下标准 ID 不用 */
 	status = STM32_PLC_CAN_Transmit(data, &TxHeader);		/* 调用板级封装真正发送 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your CAN send 8 bytes message function for the Arduino platform */	/* 在 Arduino 上请在这里实现 8 字节发送 */
+		/* 在 Arduino 上请在这里实现 8 字节发送 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your CAN send 8 bytes message function for the PIC platform */
+	/* PIC 平台：在这里实现你的“CAN 发送 8 字节报文”函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your CAN send 8 bytes message function for the AVR platform */
+	/* AVR 平台：在这里实现你的“CAN 发送 8 字节报文”函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == QT_USB
 	status = QT_USB_Transmit(ID, data, 8);					/* 通过 USB-CAN 盒发出 8 字节 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == SOCKETCAN
   status = socketcan_transmit(ID, data, 8);					/* Linux 上用 write() 写 can0 设备 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == INTERNAL_CALLBACK
-	/* Call our callback function */
+	/* 调用用户注册的回调函数 */
 	Callback_Function_Send(ID, 8, data);					/* 把这一帧交给用户自己的 CAN 驱动 */
 	status = STATUS_SEND_OK;								/* 回调不返回状态，这里假定成功 */
 #else
-	/* If no processor are used, use internal feedback for debugging */
+	/* 没指定具体处理器平台时，用内部回环缓冲做调试（发出去的报文自己还能读回来） */
 	status = Internal_Transmit(ID, data, 8);				/* 无硬件：写进内存缓冲，自己发自己收 */
 #endif
 
-	/* Display traffic */
+	/* 打印收发流量（调试用） */
 	if (Callback_Function_Traffic != NULL) {				/* 注册了抓包回调就先通知它 */
-		Callback_Function_Traffic(ID, 8, data, true); /* ID, 8 bytes of data, data array, TX = true */	/* 最后一个参数 true 表示"发送方向" */
+		Callback_Function_Traffic(ID, 8, data, true); 	/* 最后一个参数 true 表示"发送方向" */
 	}
 
 	return status;											/* 把硬件结果原样返回给协议栈 */
 }
 
-/* Send a PGN request
- * PGN: 0x00EA00 (59904)
- */
+/* 发送一条 PGN 请求 * PGN: 0x00EA00 (59904) */
 ENUM_J1939_STATUS_CODES CAN_Send_Request(uint32_t ID, uint8_t PGN[]) {
 	ENUM_J1939_STATUS_CODES status = STATUS_SEND_BUSY;		/* 默认"忙" */
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
 	CAN_TxHeaderTypeDef TxHeader;
-	TxHeader.DLC = 3;											/* Here we are only sending 3 bytes */	/* 请求帧只有 3 字节 PGN，DLC 必须写 3 */
-	TxHeader.RTR = CAN_RTR_DATA;								/* Data frame */
-	TxHeader.IDE = CAN_ID_EXT;									/* We want to send an extended ID */
+	TxHeader.DLC = 3;												/* 请求帧只有 3 字节 PGN，DLC 必须写 3 */
+	TxHeader.RTR = CAN_RTR_DATA;								/* 数据帧 */
+	TxHeader.IDE = CAN_ID_EXT;									/* 要发的是扩展帧（29 位 ID） */
 	TxHeader.TransmitGlobalTime = DISABLE;
 	TxHeader.ExtId = ID;
-	TxHeader.StdId = 0x00; 										/* Not used */
+	TxHeader.StdId = 0x00; 										/* 未使用 */
 	status = STM32_PLC_CAN_Transmit(PGN, &TxHeader);		/* 发 3 字节 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your CAN send 3 bytes message function for the Arduino platform */
+	/* Arduino 平台：在这里实现你的“CAN 发送 3 字节报文”函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your CAN send 3 bytes message function for the PIC platform */
+	/* PIC 平台：在这里实现你的“CAN 发送 3 字节报文”函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your CAN send 3 bytes message function for the AVR platform */
+	/* AVR 平台：在这里实现你的“CAN 发送 3 字节报文”函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == QT_USB
-	status = QT_USB_Transmit(ID, PGN, 3);                       /* PGN is always 3 bytes */	/* 长度写死 3 */
+	status = QT_USB_Transmit(ID, PGN, 3);                       	/* 长度写死 3 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == SOCKETCAN
   status = socketcan_transmit(ID, PGN, 3);					/* SocketCAN 发送 3 字节 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == INTERNAL_CALLBACK
-	/* Call our callback function */
+	/* 调用用户注册的回调函数 */
 	Callback_Function_Send(ID, 3, PGN);						/* 交给用户的驱动 */
 	status = STATUS_SEND_OK;
 #else
-	/* If no processor are used, use internal feedback for debugging */
+	/* 没指定具体处理器平台时，用内部回环缓冲做调试（发出去的报文自己还能读回来） */
 	status = Internal_Transmit(ID, PGN, 3);					/* 写进内存缓冲 */
 #endif
 
-	/* Display traffic */
+	/* 打印收发流量（调试用） */
 	if (Callback_Function_Traffic != NULL) {				/* 抓包回调 */
-		Callback_Function_Traffic(ID, 3, PGN, true); /* ID, 3 bytes of data, PGN array, TX = true */
+		Callback_Function_Traffic(ID, 3, PGN, true); /* 参数含义：ID、3 字节数据、PGN 数组、TX=true 表示发送 */
 	}
 
 	return status;
 }
 
-/* Read the current CAN-bus message. Returning false if the message has been read before, else true */
+/* 读取当前 CAN 总线报文：这帧之前已读过就返回 false，是新报文才返回 true */
 bool CAN_Read_Message(uint32_t* ID, uint8_t data[]) {
 	bool is_new_message = false;							/* 默认"没有新报文" */
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
 	STM32_PLC_CAN_Get_ID_Data(ID, data, &is_new_message);	/* 板级函数：从 HAL 的接收 FIFO 取一帧 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your CAN function to get ID, data[] and the flag is_new_message here for the Arduino platform */
+	/* Arduino 平台：在这里实现“取 ID + data[] + is_new_message 标志”的 CAN 接收函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your CAN function to get ID, data[] and the flag is_new_message here for the PIC platform */
+	/* PIC 平台：在这里实现“取 ID + data[] + is_new_message 标志”的 CAN 接收函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your CAN function to get ID, data[] and the flag is_new_message here for the AVR platform */
+	/* AVR 平台：在这里实现“取 ID + data[] + is_new_message 标志”的 CAN 接收函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == QT_USB
 	QT_USB_Get_ID_Data(ID, data, &is_new_message);			/* USB-CAN 盒取帧 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == SOCKETCAN
@@ -187,20 +185,19 @@ bool CAN_Read_Message(uint32_t* ID, uint8_t data[]) {
 #elif OPENSAE_J1939_TARGET_PLATFORM == INTERNAL_CALLBACK
 	Callback_Function_Read(ID, data, &is_new_message);		/* 由用户驱动回填 */
 #else
-	/* If no processor are used, use internal feedback for debugging */
+	/* 没指定具体处理器平台时，用内部回环缓冲做调试（发出去的报文自己还能读回来） */
 	Internal_Receive(ID, data, &is_new_message);			/* 从内存缓冲取帧 */
 #endif
 
-	/* Display traffic */
+	/* 打印收发流量（调试用） */
 	if (Callback_Function_Traffic != NULL && is_new_message) {	/* 只有真收到才回调，避免刷屏 */
-		Callback_Function_Traffic(*ID, 8, data, false); /* ID, 8 bytes of data, data array, TX = false */	/* false 表示"接收方向" */
+		Callback_Function_Traffic(*ID, 8, data, false); 	/* false 表示"接收方向" */
 	}
 
 	return is_new_message;									/* 告诉上层这一轮有没有报文 */
 }
 
-/* DLC of the most recently received frame, for transports that expose it.
- * Platforms without DLC reporting keep the historical 8-byte assumption. */
+/* 最近一帧的数据长度 DLC，供能上报 DLC 的传输层使用。* 不上报 DLC 的平台沿用历史假设：固定 8 字节 */
 uint8_t CAN_Get_Last_DLC(void) {
 #if OPENSAE_J1939_TARGET_PLATFORM == SOCKETCAN
 	return socketcan_get_last_dlc();						/* SocketCAN 能拿到真实 DLC，TP 末包要靠它判断 */
@@ -238,6 +235,6 @@ void CAN_Delay(uint8_t milliseconds) {
   usleep(milliseconds*1000);								/* usleep 单位是微秒，所以乘 1000 */
 
 #else
-	/* Nothing */											/* 无硬件平台：直接不延时，测试跑得更快 */
+		/* 无硬件平台：直接不延时，测试跑得更快 */
 #endif
 }

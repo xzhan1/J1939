@@ -19,11 +19,11 @@ extern "C" {									/* 让 C++ 代码能按 C 的方式链接这些函数 */
 #endif
 
 #ifndef SOCKETCAN_RCVTIMEOUT
-/* Set the read timeout of the bus in milliseconds, 0 means no timeout and it will block on read operations */
+/* 设置总线读超时（毫秒）。填 0 表示不超时，读操作会一直阻塞 */
 #define SOCKETCAN_RCVTIMEOUT 1					/* 1ms 超时：主循环 poll 时不会被永久卡住 */
 #endif
 
-#include <stdint.h>								/* uint8_t / uint32_t */
+#include <stdint.h>								/* 定宽整型：uint8_t / uint32_t */
 
 int socketcan_receive(uint32_t *ID, uint8_t data[], bool *is_new_message);	/* 收一帧：回填 ID/数据/有无新报文 */
 uint8_t socketcan_get_last_dlc(void);										/* 上一帧实际长度 */

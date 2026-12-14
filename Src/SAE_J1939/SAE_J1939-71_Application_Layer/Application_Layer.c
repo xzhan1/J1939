@@ -12,7 +12,7 @@ extern "C" {																/* C++ 下按 C 规则链接 */
 
 #include "Application_Layer.h"												/* 本层头文件 */
 
-/* Callback functions */
+/* 回调函数 */
 void (*Callback_Function_Application)(SAE_Application_Info) = NULL;			/* 回调函数指针，默认 NULL；调用前一定要判空，否则会跑飞 */
 
 void SAE_J1939_Set_Application_Callback_Function(							/* 注册回调函数 */

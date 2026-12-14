@@ -11,7 +11,7 @@
 #ifndef SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_REASON_H
 #define SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_REASON_H
 
-/* Abort reason bytes enums */
+/* 中止原因（Abort Reason）枚举 */
 typedef enum {
     ALREADY_IN_CONN_MGMT_SESSION = 0x01U,		/* 1：已经有一个连接管理会话在跑，不能同时开第二个 */
     NOT_ENOUGH_RESOURCES = 0x02U,				/* 2：资源不足（缓冲区/内存不够） */
@@ -25,4 +25,4 @@ typedef enum {
     GENERIC = 0xFAU								/* 250：通用/未分类错误 */
 }ENUM_ABORT_BYTES_CODES;
 
-#endif //SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_REASON_H
+#endif // 头文件保护宏结束

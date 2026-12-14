@@ -18,7 +18,7 @@
 #ifndef ISO_11783_ISO_11783_7_APPLICATION_LAYER_ISO_11783_7_APPLICATION_LAYER_H_
 #define ISO_11783_ISO_11783_7_APPLICATION_LAYER_ISO_11783_7_APPLICATION_LAYER_H_
 
-/* Enums and struct */
+/* 枚举与结构体 */
 #include "../../Open_SAE_J1939/Structs.h"							/* 数据结构（阀相关的结构体都在这里） */
 #include "../../SAE_J1939/SAE_J1939_Enums/Enum_PGN.h"				/* PGN 编号（阀类 PGN 也在这里） */
 #include "../../SAE_J1939/SAE_J1939_Enums/Enum_Send_Status.h"		/* 发送状态码 */
@@ -28,25 +28,25 @@
 extern "C" {
 #endif
 
-/* Auxiliary Valve Command */
+/* 辅助阀命令 */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Auxiliary_Valve_Command(J1939 *j1939, uint8_t valve_number, uint8_t standard_flow, uint8_t fail_safe_mode, uint8_t valve_state);	/* 命令第 N 个辅助阀按指定流量动作 */
 void ISO_11783_Read_Auxiliary_Valve_Command(J1939 *j1939, uint8_t SA, uint8_t valve_number, uint8_t data[]);	/* 收到别人对第 N 个阀的指令 */
 
-/* Auxiliary Valve Estimated Flow */
+/* 辅助阀估算流量 */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Request_Auxiliary_Valve_Estimated_Flow(J1939 *j1939, uint8_t DA, uint8_t valve_number);	/* 索取第 N 个辅助阀的预计流量 */
 ENUM_J1939_STATUS_CODES ISO_11783_Response_Request_Auxiliary_Valve_Estimated_Flow(J1939 *j1939, uint8_t valve_number);	/* 广播本机第 N 个辅助阀的预计流量 */
 void ISO_11783_Read_Response_Request_Auxiliary_Estimated_Flow(J1939 *j1939, uint8_t SA, uint8_t valve_number, uint8_t data[]);	/* 解析收到的预计流量 */
 
-/* Auxiliary Valve Measured Position */
+/* 辅助阀实测位置 */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Request_Auxiliary_Valve_Measured_Position(J1939 *j1939, uint8_t DA, uint8_t valve_number);	/* 索取第 N 个辅助阀的实测位置 */
 ENUM_J1939_STATUS_CODES ISO_11783_Response_Request_Auxiliary_Valve_Measured_Position(J1939 *j1939, uint8_t valve_number);	/* 广播本机第 N 个辅助阀的实测位置 */
 void ISO_11783_Read_Response_Request_Auxiliary_Valve_Measured_Position(J1939 *j1939, uint8_t SA, uint8_t valve_number, uint8_t data[]);	/* 解析收到的实测位置 */
 
-/* General Purpose Valve Command */
+/* 通用阀命令 */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_General_Purpose_Valve_Command(J1939 *j1939, uint8_t DA, uint8_t standard_flow, uint8_t fail_safe_mode, uint8_t valve_state, uint16_t extended_flow);	/* 命令通用阀动作（比辅助阀多一个 16 位流量） */
 void ISO_11783_Read_General_Purpose_Valve_Command(J1939 *j1939, uint8_t SA, uint8_t data[]);	/* 收到对通用阀的指令 */
 
-/* General Purpose Valve Estimated Flow */
+/* 通用阀估算流量 */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Request_General_Purpose_Valve_Estimated_Flow(J1939 *j1939, uint8_t DA);	/* 索取通用阀预计流量 */
 ENUM_J1939_STATUS_CODES ISO_11783_Response_Request_General_Purpose_Valve_Estimated_Flow(J1939 *j1939, uint8_t DA);	/* 回复通用阀预计流量 */
 void ISO_11783_Read_Response_Request_General_Purpose_Valve_Estimated_Flow(J1939 *j1939, uint8_t SA, uint8_t data[]);	/* 解析通用阀预计流量 */
@@ -55,4 +55,4 @@ void ISO_11783_Read_Response_Request_General_Purpose_Valve_Estimated_Flow(J1939 
 }
 #endif
 
-#endif /* ISO_11783_ISO_11783_7_APPLICATION_LAYER_ISO_11783_7_APPLICATION_LAYER_H_ */
+#endif /* 头文件保护宏 ISO_11783_ISO_11783_7_APPLICATION_LAYER_ISO_11783_7_APPLICATION_LAYER_H_ */

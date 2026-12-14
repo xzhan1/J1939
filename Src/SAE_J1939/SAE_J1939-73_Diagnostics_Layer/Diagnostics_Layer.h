@@ -17,10 +17,10 @@
 #ifndef SAE_J1939_73_DIAGNOSTICS_LAYER_SAE_J1939_73_DIAGNOSTICS_LAYER_H_
 #define SAE_J1939_73_DIAGNOSTICS_LAYER_SAE_J1939_73_DIAGNOSTICS_LAYER_H_
 
-/* The C standard library */
+/* C 标准库 */
 #include <string.h>													/* memset 用于清空 dm1/dm2/dm16 缓存 */
 
-/* Enums and structs */
+/* 枚举与结构体 */
 #include "../../Open_SAE_J1939/Structs.h"							/* 数据结构 */
 #include "../SAE_J1939_Enums/Enum_Control_Byte.h"					/* 控制字节 */
 #include "../SAE_J1939_Enums/Enum_DM1_DM2.h"						/* SPN/FMI 枚举表 */
@@ -64,4 +64,4 @@ void SAE_J1939_Read_Binary_Data_Transfer_DM16(J1939 *j1939, uint8_t SA, uint8_t 
 }
 #endif
 
-#endif /* SAE_J1939_73_DIAGNOSTICS_LAYER_SAE_J1939_73_DIAGNOSTICS_LAYER_H_ */
+#endif /* 头文件保护宏 SAE_J1939_73_DIAGNOSTICS_LAYER_SAE_J1939_73_DIAGNOSTICS_LAYER_H_ */

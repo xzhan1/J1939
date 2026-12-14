@@ -11,15 +11,12 @@
 
 #include "Network_Management_Layer.h"								/* 网络管理层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../../Hardware/Hardware.h"								/* 硬件发送 */
 
-/*
- * This is not a SAE J1939 standard. It's only for deleting the j1939->ECU_address
- * PGN: 0x000002 (2)
- */
+/* * 这不是 SAE J1939 标准报文，只用于删除 j1939->ECU_address 里的地址 * PGN: 0x000002 (2) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Address_Delete(J1939 *j1939, uint8_t DA, uint8_t old_ECU_address) {
-	/* Delete other ECU address in this ECU */
+	/* 在本机删掉某个其他 ECU 的地址 */
 	uint8_t i;
 	for(i = 0; i < j1939->number_of_other_ECU; i++){				/* 先擦自己的地址表 */
 		if(old_ECU_address == j1939->other_ECU_address[i]){			/* 找到这个旧地址 */
@@ -28,20 +25,17 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Send_Address_Delete(J1939 *j1939, uint8_t DA, 
 		}
 	}
 
-	/* Send delete command to other ECU - Spread the news that the old_ECU_address is not used any more */
+	/* 向其他 ECU 发送删除命令——通告 old_ECU_address 这个地址已不再使用 */
 	uint32_t ID = (0x0002 << 16) | (DA << 8) | j1939->information_this_ECU.this_ECU_address;	/* 优先级 0（最高）+ PF=0x02 的私有扩展用法；DA 放 PS */
 	uint8_t data[8];
 	data[0] = old_ECU_address;										/* 第 1 字节：要删的地址 */
-	data[1] = data[2] = data[3] = data[4] = data[5] = data[6] = data[7] = 0xFF;  /*Reserved */	/* 其余保留字节链式赋值，全填 0xFF */
+	data[1] = data[2] = data[3] = data[4] = data[5] = data[6] = data[7] = 0xFF;  /* 保留位 */	/* 其余保留字节链式赋值，全填 0xFF */
 	return CAN_Send_Message(ID, data);								/* 广播出去 */
 }
 
-/*
- * This is not a SAE J1939 standard. It's only for deleting the j1939->ECU_address
- * PGN: 0x000002 (2)
- */
+/* * 这不是 SAE J1939 标准报文，只用于删除 j1939->ECU_address 里的地址 * PGN: 0x000002 (2) */
 void SAE_J1939_Read_Address_Delete(J1939 *j1939, uint8_t data[]) {
-	/* Delete other ECU address in this ECU */
+	/* 在本机删掉某个其他 ECU 的地址 */
 	uint8_t i, old_ECU_address = data[0];							/* 取出要删的地址 */
 	for(i = 0; i < j1939->number_of_other_ECU; i++){				/* 在自己的地址表里查找 */
 		if(old_ECU_address == j1939->other_ECU_address[i]){			/* 找到就清空 */

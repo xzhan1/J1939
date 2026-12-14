@@ -13,22 +13,16 @@
 
 #include "Application_Layer.h"										/* 应用层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../SAE_J1939-21_Transport_Layer/Transport_Layer.h"		/* 需要发送 REQUEST 和 TP 多帧 */
 #include "../../Hardware/Hardware.h"								/* CAN_Send_Message 硬件接口 */
 
-/*
- * Send request software identification to another ECU
- * PGN: 0x00FEDA (65242)
- */
+/* * 向另一个 ECU 请求软件标识 * PGN: 0x00FEDA (65242) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Request_Software_Identification(J1939 *j1939, uint8_t DA) {
 	return SAE_J1939_Send_Request(j1939, DA, PGN_SOFTWARE_IDENTIFICATION);	/* 本质就是发一帧请求报文，被请求的 PGN 填 0xFEDA */
 }
 
-/*
- * Response the request of the software identification about this ECU
- * PGN: 0x00FEDA (65242)
- */
+/* * 应答别 ECU 对软件标识的请求 * PGN: 0x00FEDA (65242) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Software_Identification(J1939* j1939, uint8_t DA) {
 	uint8_t i, number_of_fields = j1939->information_this_ECU.this_identifications.software_identification.number_of_fields;	/* N：本机软件标识的有效字节数 */
 	if (number_of_fields < 9) {										/* 1 字节长度 + 最多 7 字节内容 = 8 字节，单帧能装下 */
@@ -40,22 +34,22 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Software_Identification(J1939
 		}
 		return CAN_Send_Message(ID, data);							/* 一帧发完 */
 	} else {
-		/* Multiple messages - Load data */
+		/* 超长报文——把数据装进 TP 缓冲 */
 		j1939->this_ecu_tp_cm.total_message_size_being_transmitted = 0;	/* 发送缓冲区写指针归零 */
 		j1939->this_ecu_tp_dt.data[j1939->this_ecu_tp_cm.total_message_size_being_transmitted++] = number_of_fields;	/* 先把长度字节放进缓冲区，指针 +1 */
 		for(i = 0; i < number_of_fields; i++){						/* 再把 N 个标识字节逐个追加 */
 			j1939->this_ecu_tp_dt.data[j1939->this_ecu_tp_cm.total_message_size_being_transmitted++] = j1939->information_this_ECU.this_identifications.software_identification.identifications[i];
 		}
-		/* Send TP CM */
+		/* 发送 TP.CM（会话管理帧） */
 		j1939->this_ecu_tp_cm.number_of_packages_being_transmitted = SAE_J1939_Transport_Protocol_GetNumberOfPackages(j1939->this_ecu_tp_cm.total_message_size_being_transmitted);	/* 按总字节数算出要几个包 */
 		j1939->this_ecu_tp_cm.PGN_of_the_packeted_message = PGN_SOFTWARE_IDENTIFICATION;	/* 告诉对方这些包拼起来是 0xFEDA */
-		j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; /* If broadcast, then use BAM control byte */	/* 广播用 BAM，点对点用 RTS 等对方批准 */
+		j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; 	/* 广播用 BAM，点对点用 RTS 等对方批准 */
 		ENUM_J1939_STATUS_CODES status = SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, DA);	/* 先发连接管理帧 */
 		if(status != STATUS_SEND_OK){								/* 连接管理帧都没发出去，后面就不用谈了 */
 			return status;
 		}
 
-		/* Check if we are going to send it directly (BAM) */
+		/* 判断是否直接广播发送（BAM） */
 		if(j1939->this_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM){	/* BAM 不需要等 CTS，可以立刻连发数据包 */
 			j1939->from_other_ecu_tp_cm.control_byte = j1939->this_ecu_tp_cm.control_byte;	/* 发送函数是按“对方发来的控制字节”分支的，这里借用一下字段告诉它走 BAM 分支 */
 			return SAE_J1939_Send_Transport_Protocol_Data_Transfer(j1939, DA);				/* 连发全部 TP.DT */
@@ -64,19 +58,16 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Software_Identification(J1939
 	}
 }
 
-/*
- * Store the software identification about other ECU
- * PGN: 0x00FEDA (65242)
- */
+/* * 存放其他 ECU 的软件标识 * PGN: 0x00FEDA (65242) */
 void SAE_J1939_Read_Response_Request_Software_Identification(J1939 *j1939, uint8_t SA, uint8_t data[]) {
-	j1939->from_other_ecu_identifications.software_identification.number_of_fields = data[0];			 /* How many fields we have */	/* 第 1 字节是有效长度 */
+	j1939->from_other_ecu_identifications.software_identification.number_of_fields = data[0];			 	/* 第 1 字节是有效长度 */
 	j1939->from_other_ecu_identifications.software_identification.from_ecu_address = SA;				/* 记录来源地址 */
 	uint8_t i;
 	uint8_t n = data[0];										/* 先按对方声明的长度准备拷贝 */
-	if (n > 7) n = 7;						 /* a single frame carries at most 7 payload bytes */	/* 单帧最多只有 7 字节内容，防止越读 data[8] */
+	if (n > 7) n = 7;						 	/* 单帧最多只有 7 字节内容，防止越读 data[8] */
 	if (n > MAX_IDENTIFICATION) n = MAX_IDENTIFICATION;			/* 再防止超出本地数组容量，避免溢出 */
 	for(i = 0; i < n; i++){
-		j1939->from_other_ecu_identifications.software_identification.identifications[i] = data[i+1];	 /* 1 for the number of fields */	/* 跳过长度字节，逐字节拷贝 */
+		j1939->from_other_ecu_identifications.software_identification.identifications[i] = data[i+1];	 	/* 跳过长度字节，逐字节拷贝 */
 	}
   if (Callback_Function_Application) {							/* 用户注册过回调才调用，避免空指针 */
     SAE_Application_Info info;									/* 回调参数：类型 + 数据指针 */

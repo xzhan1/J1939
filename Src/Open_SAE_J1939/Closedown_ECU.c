@@ -11,10 +11,10 @@
 
 #include "Open_SAE_J1939.h"						/* 协议栈总头文件 */
 
- /* Layers */
+ /* 各层头文件 */
 #include "../Hardware/Hardware.h"				/* Save_Struct 声明（写 FLASH/EEPROM/SD 卡） */
 
-/* Save our ECU parameters into J1939 structure. Very useful if you want your ECU remember its NAME + address + identifications at startup. */
+/* 把本 ECU 的参数保存到 J1939 结构体里。若想让 ECU 启动时记住自己的 NAME、地址和各类标识，这个函数很有用。 */
 bool Open_SAE_J1939_Closedown_ECU(J1939* j1939) {
 	uint32_t ECU_information_length = sizeof(Information_this_ECU);		/* 要写入的字节数 */
 	uint8_t ECU_information_data[sizeof(Information_this_ECU)];			/* 中转缓冲区，把结构体当成一段连续字节来看待 */

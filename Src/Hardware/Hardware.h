@@ -14,11 +14,11 @@
 #ifndef HARDWARE_HARDWARE_H_
 #define HARDWARE_HARDWARE_H_
 
-/* Select your target platform here */
+/* 在这里选择目标平台（改这个宏即可切换底层实现） */
 #define NO_PLATFORM 0					/* 没有平台：所有发送函数都返回错误，只用来编译/跑纯逻辑测试 */
 #define STM32 1							/* STM32 单片机（参考 Examples/Hardware/CAN_STM32.txt） */
 #define ARDUINO 2						/* Arduino（MCP2515 等） */
-#define PIC 3							/* Microchip PIC */
+#define PIC 3							/* 微芯 PIC 单片机 */
 #define AVR 4							/* AVR 8 位机 */
 #define QT_USB 5						/* PC + 周立功/PCAN 之类的 USB-CAN 盒（参考 CAN_Transmit_Receive.c） */
 #define INTERNAL_CALLBACK 6				/* 用回调方式对接你自己已有的 CAN 驱动（推荐，最灵活） */
@@ -27,10 +27,10 @@
 #define OPENSAE_J1939_TARGET_PLATFORM NO_PLATFORM		/* 默认不选平台；可在 CMake 里 -DOPENSAE_J1939_TARGET_PLATFORM=SOCKETCAN 覆盖 */
 #endif
 
-/* C Standard library */
+/* C 标准库 */
 #include "../Open_SAE_J1939/C89_Library.h"						/* 定长整型与 bool */
 
-/* Enums */
+/* 枚举 */
 #include "../SAE_J1939/SAE_J1939_Enums/Enum_DM14_DM15.h"		/* DM14/DM15 状态码 */
 #include "../SAE_J1939/SAE_J1939_Enums/Enum_Send_Status.h"		/* 发送状态码 */
 
@@ -52,4 +52,4 @@ bool Load_Struct(uint8_t data[], uint32_t data_length, char file_name[]);	/* 上
 }
 #endif
 
-#endif /* HARDWARE_HARDWARE_H_ */
+#endif /* 头文件保护宏 HARDWARE_HARDWARE_H_：防止同一个头文件被重复包含 */

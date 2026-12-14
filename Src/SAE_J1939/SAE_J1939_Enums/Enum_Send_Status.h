@@ -12,7 +12,7 @@
 #ifndef SAE_J1939_ENUMS_SAE_J1939_ENUM_SEND_STATUS_H_
 #define SAE_J1939_ENUMS_SAE_J1939_ENUM_SEND_STATUS_H_
 
-/* Send OK enum */
+/* 发送结果枚举 */
 typedef enum {
 	STATUS_SEND_OK = 0x00U,			/* 0：已成功交给驱动（不代表对端收到了） */
 	STATUS_SEND_ERROR = 0x01U,		/* 1：出错（总线关闭、帧格式非法等） */
@@ -20,4 +20,4 @@ typedef enum {
 	STATUS_SEND_TIMEOUT = 0x03U		/* 3：等待发送完成超时 */
 } ENUM_J1939_STATUS_CODES;
 
-#endif /* SAE_J1939_ENUMS_SAE_J1939_ENUM_SEND_STATUS_H_ */
+#endif /* 头文件保护宏 SAE_J1939_ENUMS_SAE_J1939_ENUM_SEND_STATUS_H_ */

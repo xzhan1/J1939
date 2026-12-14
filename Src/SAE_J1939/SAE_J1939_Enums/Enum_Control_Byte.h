@@ -14,7 +14,7 @@
 #ifndef SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_CONTROL_BYTE_H_
 #define SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_CONTROL_BYTE_H_
 
-/* Control bytes enums */
+/* 控制字节枚举 */
 typedef enum {
 	CONTROL_BYTE_TP_CM_ABORT = 0xFFU,						/* 255：中止连接（任一方都可发，原因见 Enum_Abort_Reason.h） */
 	CONTROL_BYTE_TP_CM_BAM = 0x20U,							/* 32：广播公告，一对多发送，不需要 CTS 应答 */
@@ -25,7 +25,7 @@ typedef enum {
 	CONTROL_BYTE_ACKNOWLEDGEMENT_PGN_NOT_SUPPORTED = 0x1U,	/* 1：不支持这个 PGN */
 	CONTROL_BYTE_ACKNOWLEDGEMENT_PGN_ACCESS_DENIED = 0x2U,	/* 2：支持但不给你访问（权限/安全限制） */
 	CONTROL_BYTE_ACKNOWLEDGEMENT_PGN_BUSY = 0x3U			/* 3：现在忙，稍后再试 */
-	/* Add more control bytes here */						/* 需要扩展就加在这里 */
+		/* 需要扩展就加在这里 */
 }ENUM_CONTROL_BYTES_CODES;
 
-#endif /* SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_CONTROL_BYTE_H_ */
+#endif /* 头文件保护宏 SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_CONTROL_BYTE_H_ */

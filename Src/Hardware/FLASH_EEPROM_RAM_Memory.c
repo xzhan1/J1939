@@ -20,27 +20,18 @@
 
 #include "Hardware.h"						/* 平台宏、STATUS_DM15_* 状态码、其它硬件函数声明 */
 
-/*
- * This function ask the hardware for memory access with pointers.
- * Those pointers are translated to DM15 memory responses after the function exist
- * DM14:						DM15:
- * number_of_requested_bytes -> number_of_allowed_bytes
- * command					 -> status
- * pointer					 -> EDC_parameter
- * pointer_extension		 -> EDCP_extention
- * key						 -> seed
- */
+/* * 这个函数用指针向硬件（Flash/EEPROM/RAM）申请内存访问。* 函数返回后，这些指针会被翻译成 DM15 内存应答 * DM14 与 DM15 的字段对应关系：* 请求字节数 -> 允许字节数 * 命令 -> 状态 * 指针 -> EDC 参数 * 指针扩展 -> EDCP 扩展 * 密钥 -> 种子 */
 void FLASH_EEPROM_RAM_Memory(uint16_t *number_of_requested_bytes, uint8_t pointer_type, uint8_t *command, uint32_t *pointer, uint8_t *pointer_extension, uint16_t *key, uint8_t raw_binary_data[]){
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
-	/* Implement your memory handler function for the STM32 platform */	/* STM32：在这里调用 HAL_FLASH_xxx / EEPROM 驱动 */
+		/* STM32：在这里调用 HAL_FLASH_xxx / EEPROM 驱动 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your memory handler function for the Arduino platform */	/* Arduino：EEPROM.read/write 或 SD 卡 */
+		/* Arduino：EEPROM.read/write 或 SD 卡 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your memory handler function for the PIC platform */
+	/* PIC 平台：在这里实现你的内存访问处理函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your memory handler function for the AVR platform */
+	/* AVR 平台：在这里实现你的内存访问处理函数 */
 #else
-	/* If no processor are used, use internal feedback for debugging */
+	/* 没指定具体处理器平台时，用内部回环缓冲做调试（发出去的报文自己还能读回来） */
 	/* 无平台：直接往 raw_binary_data 里填字符串 "Look at "FLASH_EEPROM_RAM_Memory.c""，用来证明 DM14→DM15 通路是通的 */
 	raw_binary_data[0] = 0x4C; /* L */
 	raw_binary_data[1] = 0x6F; /* o */
@@ -77,7 +68,7 @@ void FLASH_EEPROM_RAM_Memory(uint16_t *number_of_requested_bytes, uint8_t pointe
 	raw_binary_data[32] = 0x2E; /* . */
 	raw_binary_data[33] = 0x63; /* c */
 	raw_binary_data[34] = 0x22; /* " */
-	raw_binary_data[35] = 0x0; /* Null termination C-string */	/* C 字符串必须以 0 结尾 */
+	raw_binary_data[35] = 0x0; 	/* C 字符串必须以 0 结尾 */
 	*number_of_requested_bytes = 40;						/* 声称返回了 40 字节 */
 	*command = STATUS_DM15_PROCEED;							/* 状态改成"继续/成功"，请求方看到这个才算通过 */
 #endif

@@ -15,40 +15,34 @@
 
 #include "Application_Layer.h"										/* 应用层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../SAE_J1939-21_Transport_Layer/Transport_Layer.h"		/* 请求报文与 TP 多帧 */
 #include "../../Hardware/Hardware.h"								/* 硬件发送 */
 
-/*
- * Request ECU identification to another ECU
- * PGN: 0x00FDC5 (64965)
- */
+/* * 向另一个 ECU 请求 ECU 标识 * PGN: 0x00FDC5 (64965) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Request_ECU_Identification(J1939 *j1939, uint8_t DA) {
 	return SAE_J1939_Send_Request(j1939, DA, PGN_ECU_IDENTIFICATION);	/* 发一帧“请把你 0xFDC5 的数据给我” */
 }
 
-/*
- * Response the request of the ECU identification about this ECU
- * PGN: 0x00FDC5 (64965)
- */
+/* * 应答别 ECU 对 ECU 标识的请求 * PGN: 0x00FDC5 (64965) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_ECU_Identification(J1939* j1939, uint8_t DA) {
-	/* Find the length of the array fields */
+	/* 先算出各变长字段的实际长度 */
 	uint8_t length_of_each_field = j1939->information_this_ECU.this_identifications.ecu_identification.length_of_each_field;	/* 每个字段的字节数 */
 	if (length_of_each_field < 2) {									/* 每段只有 1 字节 → 4 段共 4 字节，单帧放得下 */
-		/* If each field have the length 1, then we can send ECU identification as it was a normal message */
+		/* 若每个字段长度都不超过限值，ECU 标识就能当普通单帧报文发出去 */
 		uint32_t ID = (0x18FDC5 << 8) | j1939->information_this_ECU.this_ECU_address;	/* 单帧 ID：优先级 6 + PGN 0xFDC5 + 源地址 */
 		uint8_t data[8];											/* 单帧数据场 */
 		data[0] = j1939->information_this_ECU.this_identifications.ecu_identification.ecu_part_number[0];	/* 字段 1：零件号第 1 字节 */
 		data[1] = j1939->information_this_ECU.this_identifications.ecu_identification.ecu_serial_number[0];	/* 字段 2：序列号 */
 		data[2] = j1939->information_this_ECU.this_identifications.ecu_identification.ecu_location[0];		/* 字段 3：安装位置 */
 		data[3] = j1939->information_this_ECU.this_identifications.ecu_identification.ecu_type[0];			/* 字段 4：ECU 类型 */
-		data[4] = 0xFF;													 /* Reserved */	/* 剩余字节填 0xFF */
-		data[5] = 0xFF;													 /* Reserved */
-		data[6] = 0xFF;													 /* Reserved */
-		data[7] = 0xFF;													 /* Reserved */
+		data[4] = 0xFF;													 /* 保留位 */	/* 剩余字节填 0xFF */
+		data[5] = 0xFF;													 /* 保留位 */
+		data[6] = 0xFF;													 /* 保留位 */
+		data[7] = 0xFF;													 /* 保留位 */
 		return CAN_Send_Message(ID, data);							/* 单帧发出 */
 	} else {
-		/* Multiple messages - Load data */
+		/* 超长报文——把数据装进 TP 缓冲 */
 		j1939->this_ecu_tp_cm.total_message_size_being_transmitted = 0;	/* 总字节数计数器归零 */
 		uint8_t i;
 		for(i = 0; i < length_of_each_field; i++) {					/* 逐字节把 4 个字段“交织”着排进缓冲区 */
@@ -59,16 +53,16 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_ECU_Identification(J1939* j19
 			j1939->this_ecu_tp_cm.total_message_size_being_transmitted += 4;	/* 每轮写入 4 个字节，所以总数 +4 */
 		}
 
-		/* Send TP CM */
+		/* 发送 TP.CM（会话管理帧） */
 		j1939->this_ecu_tp_cm.number_of_packages_being_transmitted = SAE_J1939_Transport_Protocol_GetNumberOfPackages(j1939->this_ecu_tp_cm.total_message_size_being_transmitted);	/* 总字节数 → 包数 */
 		j1939->this_ecu_tp_cm.PGN_of_the_packeted_message = PGN_ECU_IDENTIFICATION;	/* 这些包属于 0xFDC5 */
-		j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; /* If broadcast, then use BAM control byte */	/* 广播用 BAM，点对点用 RTS */
+		j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; 	/* 广播用 BAM，点对点用 RTS */
 		ENUM_J1939_STATUS_CODES status = SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, DA);	/* 发连接管理帧 */
 		if(status != STATUS_SEND_OK){
 			return status;											/* 发失败就把错误码往上抛 */
 		}
 
-		/* Check if we are going to send it directly (BAM) */
+		/* 判断是否直接广播发送（BAM） */
 		if(j1939->this_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM){	/* BAM 不用等对方批准，直接发数据包 */
 			j1939->from_other_ecu_tp_cm.control_byte = j1939->this_ecu_tp_cm.control_byte;	/* 借字段让发送函数走 BAM 分支 */
 			return SAE_J1939_Send_Transport_Protocol_Data_Transfer(j1939, DA);
@@ -77,28 +71,25 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_ECU_Identification(J1939* j19
 	}
 }
 
-/*
- * Respond to a VIN request. (Server -> client)
- * PGN: 0x00FEEC (65260)
- */
+/* * 应答 VIN（车辆识别码）请求（服务端 -> 客户端）* PGN: 0x00FEEC (65260) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Vehicle_Identification(J1939* j1939, uint8_t DA) {
 
-	/* Multiple messages - Load data */
+	/* 超长报文——把数据装进 TP 缓冲 */
 	j1939->this_ecu_tp_cm.total_message_size_being_transmitted = 0;	/* VIN 固定 17 字节，一定超过 8 字节，只能走 TP，所以不做单帧分支 */
 	uint8_t i;
 	for(i = 0; i < j1939->information_this_ECU.this_vehicle_identification.length_of_vin; i++) {	/* 逐字节拷 VIN */
 		j1939->this_ecu_tp_dt.data[i] = j1939->information_this_ECU.this_vehicle_identification.vin[i];
 		j1939->this_ecu_tp_cm.total_message_size_being_transmitted += 1;	/* 拷一个字节，长度 +1 */
 	}
-	/* Send TP CM */
+	/* 发送 TP.CM（会话管理帧） */
 	j1939->this_ecu_tp_cm.number_of_packages_being_transmitted = SAE_J1939_Transport_Protocol_GetNumberOfPackages(j1939->this_ecu_tp_cm.total_message_size_being_transmitted);	/* 17 字节 → 3 包 */
 	j1939->this_ecu_tp_cm.PGN_of_the_packeted_message = PGN_VEHICLE_IDENTIFICATION;	/* 这些包属于 0xFEEC */
-	j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; /* If broadcast, then use BAM control byte */
+	j1939->this_ecu_tp_cm.control_byte = DA == 0xFF ? CONTROL_BYTE_TP_CM_BAM : CONTROL_BYTE_TP_CM_RTS; /* 如果是广播，控制字节要用 BAM 的值 */
 	ENUM_J1939_STATUS_CODES status = SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, DA);	/* 发连接管理帧 */
 	if(status != STATUS_SEND_OK){
 		return status;
 	}
-	/* Check if we are going to send it directly (BAM) */
+	/* 判断是否直接广播发送（BAM） */
 	if(j1939->this_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM){
 		j1939->from_other_ecu_tp_cm.control_byte = j1939->this_ecu_tp_cm.control_byte;
 		return SAE_J1939_Send_Transport_Protocol_Data_Transfer(j1939, DA);	/* 广播场景直接连发 */
@@ -106,12 +97,9 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Response_Request_Vehicle_Identification(J1939*
 	return status;
 }
 
-/*
- * Store the ECU identification about other ECU
- * PGN: 0x00FDC5 (64965)
- */
+/* * 存放其他 ECU 的 ECU 标识 * PGN: 0x00FDC5 (64965) */
 void SAE_J1939_Read_Response_Request_ECU_Identification(J1939 *j1939, uint8_t SA, uint8_t data[]) {
-	/* ECU identification have 6 fixed fields in the J1939 struct */
+	/* ECU 标识在 J1939 结构体里固定有 6 个字段 */
 	uint8_t i, length_of_each_field = j1939->from_other_ecu_identifications.ecu_identification.length_of_each_field;	/* 接收侧的长度，由调用者在 TP 收完时按总长/4 推出来 */
 	if (length_of_each_field > MAX_IDENTIFICATION) {				/* 防止超出本地数组，越界会踩坏内存 */
 		length_of_each_field = MAX_IDENTIFICATION;
@@ -131,10 +119,7 @@ void SAE_J1939_Read_Response_Request_ECU_Identification(J1939 *j1939, uint8_t SA
   }
 }
 
-/*
- * Handle the response of a VIN request coming from a server
- * PGN: 0x00FEEC (65260)
- */
+/* * 处理服务端返回的 VIN 请求应答 * PGN: 0x00FEEC (65260) */
 void SAE_J1939_Read_Response_Request_Vehicle_Identification(J1939 *j1939, uint8_t SA, uint8_t data[]) {
 	uint8_t i;
 	for (i = 0; i < j1939->information_this_ECU.this_vehicle_identification.length_of_vin; i++) {	/* 按本机配置的 VIN 长度逐字节拷 */

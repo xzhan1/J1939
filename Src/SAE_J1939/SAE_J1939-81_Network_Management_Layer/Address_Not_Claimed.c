@@ -12,13 +12,10 @@
 
 #include "Network_Management_Layer.h"								/* 网络管理层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../../Hardware/Hardware.h"								/* 硬件发送 */
 
-/*
- * Send Address Not Claimed if the address conflicts with each other
- * PGN: 0x00EE00 (60928)
- */
+/* * 地址冲突时发送“地址不可声明”（Address Not Claimed）* PGN: 0x00EE00 (60928) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Address_Not_Claimed(J1939 *j1939) {
 	uint32_t ID = 0x18EEFFFE;										/* 优先级 6 + PF 0xEE + 广播 0xFF + 源地址 254（空地址，表示“我没有地址”） */
 	uint8_t data[8];												/* 8 字节 NAME，格式与正常地址声明完全一样 */
@@ -33,10 +30,7 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Send_Address_Not_Claimed(J1939 *j1939) {
 	return CAN_Send_Message(ID, data);								/* 广播出去，让全网知道"我落榜了" */
 }
 
-/*
- * Store the address not claimed information about other ECU. In this case, SA will always be 0xFE = 254
- * PGN: 0x00EE00 (60928)
- */
+/* * 存放其他 ECU 的“地址不可声明”信息。这种情况下源地址固定是 0xFE (254) * PGN: 0x00EE00 (60928) */
 void SAE_J1939_Read_Address_Not_Claimed(J1939 *j1939, uint8_t SA, uint8_t data[]) {
 	j1939->from_other_ecu_name.identity_number = ((data[2] & 0b00011111) << 16) | (data[1] << 8) | data[0];	/* 还原 21 位编号 */
 	j1939->from_other_ecu_name.manufacturer_code = (data[3] << 3) | (data[2] >> 5);						/* 还原 11 位制造商代码 */

@@ -21,9 +21,9 @@
 #ifndef SAE_J1939_ENUMS_SAE_J1939_ENUM_PGN_H_
 #define SAE_J1939_ENUMS_SAE_J1939_ENUM_PGN_H_
 
-/* PGN enums */
+/* PGN 编号枚举 */
 typedef enum {
-	PGN_ADDRESS_DELETE = 0x000002U,	/* NOT SAE J1939 standard. If you find the correct PGN number, please do a pull request */	/* 地址删除：非标准 PGN，本库自定义 */
+	PGN_ADDRESS_DELETE = 0x000002U,		/* 地址删除：非标准 PGN，本库自定义 */
 	PGN_REQUEST = 0x00EA00U,							/* 59904：请求某个 PGN（3 字节数据） */
 	PGN_ACKNOWLEDGEMENT = 0x00E800U,					/* 59392：应答（8 字节） */
 	PGN_TP_CM = 0x00EC00U,								/* 60416：传输协议-连接管理（RTS/CTS/BAM/EOM/ABORT） */
@@ -113,11 +113,11 @@ typedef enum {
 	PGN_ELECTRONIC_BRAKE_CONTROLLER_1_61441 = 0x00F001U,	/* 61441：电子制动控制器 1 */
 	PGN_PROPRIETARY_B_START= 0x00FF00U,						/* 65280：专有 B 区间的起点（广播，PS 是组扩展） */
 	PGN_PROPRIETARY_B_END= 0x00FFFFU,						/* 65535：专有 B 区间的终点 */
-	// Same as proprietary B but with DP (data page = 1)
-	PGN_PROPRIETARY_B2_START= 0x01FF00U, /* This range is not officially support by the standard */	/* 0x1FF00：DP=1 的专有 B 起点（标准未正式定义，但业界常用） */
-	PGN_PROPRIETARY_B2_END= 0x01FFFFU	 /* but it is very commonly used, so it's supported here */	/* 0x1FFFF：DP=1 的专有 B 终点 */
+	// 与 Proprietary B 相同，但 DP（数据页）= 1
+	PGN_PROPRIETARY_B2_START= 0x01FF00U, 	/* 0x1FF00：DP=1 的专有 B 起点（标准未正式定义，但业界常用） */
+	PGN_PROPRIETARY_B2_END= 0x01FFFFU	 	/* 0x1FFFF：DP=1 的专有 B 终点 */
 
-	/* Add more here */									/* 需要新 PGN 就加在这里 */
+		/* 需要新 PGN 就加在这里 */
 }ENUM_PGN_CODES;
 
-#endif /* SAE_J1939_ENUMS_SAE_J1939_ENUM_PGN_H_ */
+#endif /* 头文件保护宏 SAE_J1939_ENUMS_SAE_J1939_ENUM_PGN_H_ */

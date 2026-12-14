@@ -12,12 +12,12 @@
 
 #include "Hardware.h"						/* 平台宏 */
 
-/* Layers */
+/* 各层头文件 */
 #include <stdio.h>							/* fopen/fwrite/fread，用于 PC 平台存文件 */
 
 bool Save_Struct(uint8_t data[], uint32_t data_length, char file_name[]){	/* data 是结构体的字节视图，data_length 是 sizeof(J1939) */
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
-	/* Save it to SD card */
+	/* 保存到 SD 卡 */
 	if(STM32_PLC_SD_Mont_Card() != FR_OK){					/* 先挂载 SD 卡，失败就放弃 */
 		return false;
 	}
@@ -27,13 +27,13 @@ bool Save_Struct(uint8_t data[], uint32_t data_length, char file_name[]){	/* dat
 	STM32_PLC_SD_Unmount_Card();							/* 卸载，保证数据真正落盘 */
 	return true;
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your memory handler function for the Arduino platform */	/* Arduino：可写 EEPROM 或 SD */
+		/* Arduino：可写 EEPROM 或 SD */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your memory handler function for the PIC platform */
+	/* PIC 平台：在这里实现你的内存访问处理函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your memory handler function for the AVR platform */
+	/* AVR 平台：在这里实现你的内存访问处理函数 */
 #else
-	/* Write a file */
+	/* 写文件 */
 	FILE *file = NULL;										/* 文件句柄 */
 	file = fopen(file_name, "wb");							/* "wb" = 二进制写，Windows 下必须加 b 否则会破坏 0x0A/0x0D */
 	if (file == NULL) {										/* 打不开（路径不存在/没权限） */
@@ -47,7 +47,7 @@ bool Save_Struct(uint8_t data[], uint32_t data_length, char file_name[]){	/* dat
 
 bool Load_Struct(uint8_t data[], uint32_t data_length, char file_name[]){
 #if OPENSAE_J1939_TARGET_PLATFORM == STM32
-	/* Load it from SD card */
+	/* 从 SD 卡加载 */
 	if(STM32_PLC_SD_Mont_Card() != FR_OK){					/* 挂载 SD 卡 */
 		return false;
 	}
@@ -57,13 +57,13 @@ bool Load_Struct(uint8_t data[], uint32_t data_length, char file_name[]){
 	STM32_PLC_SD_Unmount_Card();
 	return true;
 #elif OPENSAE_J1939_TARGET_PLATFORM == ARDUINO
-	/* Implement your memory handler function for the Arduino platform */
+	/* Arduino 平台：在这里实现你的内存访问处理函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == PIC
-	/* Implement your memory handler function for the PIC platform */
+	/* PIC 平台：在这里实现你的内存访问处理函数 */
 #elif OPENSAE_J1939_TARGET_PLATFORM == AVR
-	/* Implement your memory handler function for the AVR platform */
+	/* AVR 平台：在这里实现你的内存访问处理函数 */
 #else
-	/* Read a file */
+	/* 读文件 */
 	FILE *file = NULL;
 	file = fopen(file_name, "rb");							/* 先尝试读 */
 	if(file == NULL){										/* 文件不存在（第一次上电的常见情况） */

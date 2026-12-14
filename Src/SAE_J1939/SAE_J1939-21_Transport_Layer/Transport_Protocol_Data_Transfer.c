@@ -14,28 +14,22 @@
 
 #include "Transport_Layer.h"										/* 传输层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../SAE_J1939-81_Network_Management_Layer/Network_Management_Layer.h"	/* 命令式地址：PGN 0xFED8 的内容就是靠 TP 传过来的 */
 #include "../SAE_J1939-73_Diagnostics_Layer/Diagnostics_Layer.h"				/* DM1/DM2/DM16 的解析函数 */
 #include "../SAE_J1939-71_Application_Layer/Application_Layer.h"				/* 标识类数据的解析函数 */
 
-/*
- * Store the sequence data packages from other ECU
- * PGN: 0x00EB00 (60160)
- */
+/* * 存放其他 ECU 发来的分包数据 * PGN: 0x00EB00 (60160) */
 void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, uint8_t data[], uint8_t DLC) {
 	bool abortCommunication = false;										/* 标记“本次传输要中止”，避免后面继续拼数据 */
-	/* Save the sequence data */
+	/* 保存这一包数据 */
 	j1939->from_other_ecu_tp_dt.sequence_number = data[0];				/* 记录本包序号 */
 	j1939->from_other_ecu_tp_dt.from_ecu_address = SA;					/* 记录是谁发的，中止时还要发回给它 */
-	/* Only sequence numbers within the announced package count are valid.
-	 * Rejecting 0 also prevents data[0]-1 from wrapping to 255. */
+	/* 只有落在声明包数范围内的序号才有效。* 同时拒绝序号 0，避免 data[0]-1 下溢成 255 */
 	if (data[0] == 0 || data[0] > j1939->from_other_ecu_tp_cm.number_of_packages_being_transmitted) {	/* 包号 0 非法；包号超过事先宣告的总包数也非法 */
 		return;															/* 直接丢弃，不拼数据 */
 	}
-	/* J1939-21 5.10.4/5.10.1.3: a TP.DT is an 8-byte frame. A short frame is
-	 * not a conforming data packet, so do not assemble it. BAM may not abort
-	 * (5.10.2.4), while an addressed transfer aborts with reason 0x06. */
+	/* J1939-21 5.10.4 / 5.10.1.3：TP.DT 必须是 8 字节帧。短帧不是合规数据包，不参与拼包。BAM 不能发中止（5.10.2.4），而定向传输用原因码 0x06 中止 */
 	if (DLC != 8) {														/* 长度不足 8 字节的 TP.DT 属于不合规帧，不能拼进消息 */
 		if (j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM) {	/* BAM 广播场景下标准不允许发中止帧，只能静默丢弃整次会话 */
 			memset(&j1939->from_other_ecu_tp_dt, 0, sizeof(j1939->from_other_ecu_tp_dt));	/* 清空已拼的数据 */
@@ -50,9 +44,7 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 		}
 		return;															/* 无论如何这帧都不拼 */
 	}
-	/* A forward sequence-number gap cannot be reassembled in order
-	 * (5.10.1.4). BAM discards the session silently (5.10.2.4); the RTS path
-	 * keeps its existing BAD_SN abort below. */
+	/* 序号向前跳号就无法按序拼包（5.10.1.4）。BAM 会静默丢弃整个会话（5.10.2.4）；RTS 路径则沿用下面已有的 BAD_SN 中止处理 */
 	if (j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM &&	/* BAM 场景 */
 			data[0] > j1939->this_ecu_tp_cm.next_packet_number_transmitted) {	/* 包号跳号（比如该收 3 却收到 5），数据无法按序拼装 */
 		memset(&j1939->from_other_ecu_tp_dt, 0, sizeof(j1939->from_other_ecu_tp_dt));	/* BAM 不能中止，直接丢弃整次会话 */
@@ -61,17 +53,17 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 	}
 	uint8_t i, j, index = data[0] - 1;									/* index 从 0 开始，对应包号 1；用于算出数据在大缓冲区里的偏移 */
 	for (i = 1; i < 8; i++){											/* 跳过 data[0]（包号），只搬后面 7 个字节 */
-		j1939->from_other_ecu_tp_dt.data[index*7 + i-1] = data[i]; /* For every package, we send 7 bytes of data where the first byte data[0] is the sequence number */	/* 第 n 包的第 k 个字节 → 缓冲区 [(n-1)*7 + (k-1)] */
+		j1939->from_other_ecu_tp_dt.data[index*7 + i-1] = data[i]; 	/* 第 n 包的第 k 个字节 → 缓冲区 [(n-1)*7 + (k-1)] */
 	}
 	
-	/* Check if The SN has already been received - NOT APPLICABLE FOR BAM*/
+	/* 检查这个序号是否已经收到过——BAM 模式下不适用 */
 	if (j1939->this_ecu_tp_cm.previous_sequence_numbers[data[0]] == true && j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_RTS) {	/* 点对点传输里同一个包号收到两次 = 重复包 */
 		j1939->this_ecu_tp_cm.control_byte = CONTROL_BYTE_TP_CM_ABORT;			/* 重复包说明链路有问题，中止本次传输 */
 		j1939->this_ecu_tp_cm.connecting_abort_reason = DUPLICATE_SN;			/* 原因：包号重复 */
 		j1939->this_ecu_tp_cm.connecting_abort_sender = RESPONDER;				/* 由接收方发起 */
 		SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, SA);		/* 把 ABORT 发回给发送方 */
 		abortCommunication = true;												/* 标记中止，后面不再拼数据 */
-	} /* Check if the received frame has the correct sequence number - NOT APPLICABLE FOR BAM*/
+	} /* 检查收到的帧序号是否连续正确——BAM 模式下不适用 */
 	else if (j1939->this_ecu_tp_cm.next_packet_number_transmitted != j1939->from_other_ecu_tp_dt.sequence_number && j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_RTS) {	/* 收到包的序号和期望的不一致 = 乱序/丢包 */
 		j1939->this_ecu_tp_cm.control_byte = CONTROL_BYTE_TP_CM_ABORT;			/* 同样中止 */
 		j1939->this_ecu_tp_cm.connecting_abort_reason = BAD_SN;					/* 原因：包号错误 */
@@ -79,29 +71,29 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 		SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, SA);
 		abortCommunication = true;
 	}
-	/* Check for more abort reasons... */										/* 需要的话可以在这里补更多中止条件 */
+		/* 需要的话可以在这里补更多中止条件 */
 
 	if (!abortCommunication) {													/* 检查都通过，才开始正式接收 */
-		/* After checking, we can put the SN in the previously received SNs */
+		/* 校验通过后，把该序号记入“已收序号”数组 */
 		j1939->this_ecu_tp_cm.previous_sequence_numbers[data[0]] = true;		/* 记录“这个包我收过了”，用于检测重复包 */
 
-		/* Check if we have completed our message - Return = Not completed */
+		/* 检查整条报文是否已收完——返回“未完成” */
 		if (j1939->from_other_ecu_tp_cm.number_of_packages_being_transmitted != j1939->from_other_ecu_tp_dt.sequence_number || j1939->from_other_ecu_tp_cm.number_of_packages_being_transmitted == 0){	/* 当前包号 ≠ 总包数，说明还没收完 */
 			if (j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_RTS) {	/* 点对点：每收一包就回一次 CTS，把窗口推进一格 */
-				/* Send new CTS */
+				/* 发送新的 CTS */
 				j1939->this_ecu_tp_cm.control_byte = CONTROL_BYTE_TP_CM_CTS;	/* 继续允许对方发送 */
 				j1939->this_ecu_tp_cm.next_packet_number_transmitted++;			/* 期望的下一包号 +1 */
 				SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, SA);	/* 把新的 CTS 发出去 */
 			} else if (j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_BAM &&
 					data[0] == j1939->this_ecu_tp_cm.next_packet_number_transmitted) {	/* 广播：没有应答，只能自己维护“期望下一包” */
-				/* Track the next expected SN for a BAM session as well */
+				/* BAM 会话也要记录下一个期望序号 */
 				j1939->this_ecu_tp_cm.next_packet_number_transmitted++;			/* 期望包号 +1，用于发现跳号 */
 			}
 			return;																/* 还没收完，先返回，等下一包 */
 		}
 
 
-		/* Our message are complete - Build it and call it complete_data[total_message_size] */
+		/* 整条报文收完了——拼装成 complete_data[total_message_size] 并回调上层 */
 		uint32_t PGN = j1939->from_other_ecu_tp_cm.PGN_of_the_packeted_message;	/* 收完了，先看看这条消息是什么 PGN */
 		uint16_t total_message_size = j1939->from_other_ecu_tp_cm.total_message_size_being_transmitted;	/* 消息真实长度（不是 7 的整数倍，末包有填充） */
 		uint8_t complete_data[MAX_TP_DT];										/* 拼装后的完整消息，最大 1785 字节 */
@@ -114,23 +106,23 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 			}
 		}
 
-		/* Send an end of message ACK back */
+		/* 回一个“报文结束”确认（EOM ACK） */
 		if(j1939->from_other_ecu_tp_cm.control_byte == CONTROL_BYTE_TP_CM_RTS){	/* 点对点传输要给发送方一个“收完了”的确认 */
-			j1939->this_ecu_tp_cm.control_byte = CONTROL_BYTE_TP_CM_EndOfMsgACK;	/* 19 = EOM_ACK */
+			j1939->this_ecu_tp_cm.control_byte = CONTROL_BYTE_TP_CM_EndOfMsgACK;	/* 19 = EOM_ACK（报文结束确认） */
 			j1939->this_ecu_tp_cm.total_number_of_bytes_received = j1939->from_other_ecu_tp_cm.total_message_size_being_transmitted;	/* 回填收到的字节数 */
 			j1939->this_ecu_tp_cm.total_number_of_packages_received = j1939->from_other_ecu_tp_dt.sequence_number;	/* 回填收到的包数 */
 			SAE_J1939_Send_Transport_Protocol_Connection_Management(j1939, SA);
 		}
-		/* Check what type of function that message want this ECU to do */
+		/* 看看对方这条报文想让本 ECU 做什么 */
 		switch (PGN) {															/* 按 PGN 把拼好的数据交给对应业务解析函数 */
 			case PGN_COMMANDED_ADDRESS:
-				SAE_J1939_Read_Commanded_Address(j1939, complete_data);								/* Insert new name and new address to this ECU */	/* 命令式地址：换 NAME、换地址 */
+				SAE_J1939_Read_Commanded_Address(j1939, complete_data);									/* 命令式地址：换 NAME、换地址 */
 				break;
 			case PGN_DM1:
-				SAE_J1939_Read_Response_Request_DM1(j1939, SA, complete_data, (total_message_size-2)/4); 	/* Number of DTCs = 4 bytes per DTC excluding 2 bytes for the lamp */	/* 前 2 字节是灯状态，之后每个故障占 4 字节 */
+				SAE_J1939_Read_Response_Request_DM1(j1939, SA, complete_data, (total_message_size-2)/4); 		/* 前 2 字节是灯状态，之后每个故障占 4 字节 */
 				break;
 			case PGN_DM2:
-				SAE_J1939_Read_Response_Request_DM2(j1939, SA, complete_data, (total_message_size-2)/4); 	/* Number of DTCs = 4 bytes per DTC excluding 2 bytes for the lamp */
+				SAE_J1939_Read_Response_Request_DM2(j1939, SA, complete_data, (total_message_size-2)/4); 	/* DTC 个数 = (总长 − 2 字节灯状态) / 每个 DTC 4 字节 */
 				break;
 			case PGN_DM16:
 				SAE_J1939_Read_Binary_Data_Transfer_DM16(j1939, SA, complete_data);					/* 内存读写的二进制数据块 */
@@ -156,7 +148,7 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 			case PGN_VEHICLE_IDENTIFICATION:
 				SAE_J1939_Read_Response_Request_Vehicle_Identification(j1939, SA, complete_data);		/* 17 位 VIN */
 				break;
-				/* Add more here */																/* 新增 PGN 就在这里加 case */
+					/* 新增 PGN 就在这里加 case */
 			default:
 				if (((PGN >= PGN_PROPRIETARY_B_START) && (PGN <= PGN_PROPRIETARY_B_END)) ||			/* 落在自定义 B 区间的按 B 类处理 */
 					((PGN >= PGN_PROPRIETARY_B2_START) && (PGN <= PGN_PROPRIETARY_B2_END))) {
@@ -165,16 +157,13 @@ void SAE_J1939_Read_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t SA, u
 				break;
 		}
 
-		/* Delete TP DT and TP CM */
+		/* 清空 TP.DT 与 TP.CM 两块缓冲 */
 		memset(&j1939->from_other_ecu_tp_dt, 0, sizeof(j1939->from_other_ecu_tp_dt));	/* 本次会话结束，清空数据缓存，为下一条大数据腾地方 */
 		memset(&j1939->from_other_ecu_tp_cm, 0, sizeof(j1939->from_other_ecu_tp_cm));	/* 同时清空连接状态 */
 	}
 }
 
-/*
- * Send sequence data packages to other ECU that we have loaded
- * PGN: 0x00EB00 (60160)
- */
+/* * 把已装好的数据分包发给其他 ECU * PGN: 0x00EB00 (60160) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Transport_Protocol_Data_Transfer(J1939 *j1939, uint8_t DA){
 	uint32_t ID = (0x1CEB << 16) | (DA << 8) | j1939->information_this_ECU.this_ECU_address;	/* 0x1C=优先级 7，0xEB=PF(0xEB00)；DA 放 PS；末字节本机地址 */
 	uint8_t i, j, package[8];										/* package 就是一帧 8 字节：1 字节序号 + 7 字节数据 */
@@ -183,18 +172,18 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Send_Transport_Protocol_Data_Transfer(J1939 *j
 	switch (j1939->from_other_ecu_tp_cm.control_byte) {				/* 这里用“对方发来的控制字节”判断自己该走 BAM 还是 CTS 流程 */
 	case CONTROL_BYTE_TP_CM_BAM:									/* 场景 A：本机广播发送（对方发来的是 BAM 宣告） */
 		for (i = 1; i <= j1939->this_ecu_tp_cm.number_of_packages_being_transmitted; i++) {	/* 从第 1 包连发到最后一包 */
-			package[0] = i; 																	/* Number of package */	/* 第 0 字节写包号 */
+			package[0] = i; 																		/* 第 0 字节写包号 */
 			for (j = 0; j < 7; j++) {
 				if (bytes_sent < j1939->this_ecu_tp_cm.total_message_size_being_transmitted) {	/* 还有真实数据就拷 */
-					package[j + 1] = j1939->this_ecu_tp_dt.data[bytes_sent++];					/* Data that we have collected */
+					package[j + 1] = j1939->this_ecu_tp_dt.data[bytes_sent++];					/* 已经收集齐的数据 */
 				}
 				else {
-					package[j + 1] = 0xFF; 														/* Reserved */	/* 不够 7 字节的部分用 0xFF 填充 */
+					package[j + 1] = 0xFF; 														/* 保留位 */	/* 不够 7 字节的部分用 0xFF 填充 */
 				}
 			}
 
-			/* Transmit message */
-			CAN_Delay(100);																		/* Important CAN delay according to standard */	/* 标准要求 BAM 相邻两包间隔 50~200ms，这里取 100ms */
+			/* 发送报文 */
+			CAN_Delay(100);																			/* 标准要求 BAM 相邻两包间隔 50~200ms，这里取 100ms */
 			status = CAN_Send_Message(ID, package);												/* 真正发出一包 */
 			if (status != STATUS_SEND_OK) {														/* 硬件发送失败（总线忙/离线） */
 				break;																			/* 立即停止，避免越界或重复 */
@@ -209,17 +198,17 @@ ENUM_J1939_STATUS_CODES SAE_J1939_Send_Transport_Protocol_Data_Transfer(J1939 *j
 				break;
 			}
 
-			package[0] = sequence_number;											/* Next number of package */
+			package[0] = sequence_number;											/* 下一个包序号 */
 			for (j = 0; j < 7; j++) {
 				if (bytes_sent < j1939->this_ecu_tp_cm.total_message_size_being_transmitted) {
-					package[j + 1] = j1939->this_ecu_tp_dt.data[bytes_sent++];				/* Data that we have collected */
+					package[j + 1] = j1939->this_ecu_tp_dt.data[bytes_sent++];				/* 已经收集齐的数据 */
 				}
 				else {
-					package[j + 1] = 0xFF;										/* Reserved */	/* 末包补 0xFF */
+					package[j + 1] = 0xFF;										/* 保留位 */	/* 末包补 0xFF */
 				}
 			}
 
-			/* Transmitt message */
+			/* 发送报文 */
 			status = CAN_Send_Message(ID, package);												/* 发出这一包 */
 			if (status != STATUS_SEND_OK) {
 				break;																			/* 失败就停，等对方重新给 CTS */

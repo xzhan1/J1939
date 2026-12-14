@@ -18,28 +18,22 @@
 
 #include "Application_Layer.h"											/* ISO 11783-7 应用层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../../SAE_J1939/SAE_J1939-21_Transport_Layer/Transport_Layer.h"	/* 报文发送接口 */
 #include "../../Hardware/Hardware.h"										/* 硬件层 */
 
-/*
- * Send an auxiliary valve command to all ECU
- * PGN: 0x00FE30 (65072) to 0x00FE3F (65087)
- */
+/* * 向所有 ECU 发送辅助阀命令 * PGN: 0x00FE30 (65072) ~ 0x00FE3F (65087) */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Auxiliary_Valve_Command(J1939 *j1939, uint8_t valve_number, uint8_t standard_flow, uint8_t fail_safe_mode, uint8_t valve_state) {
 	uint32_t ID = (0x0CFE << 16) | ((0x30 + valve_number) << 8) | j1939->information_this_ECU.this_ECU_address;	/* 0x0C=优先级 3（控制指令要高优先级）；0xFE=组 ID；0x30+阀号=PS；末字节源地址 */
 	uint8_t data[8];													/* 8 字节数据场 */
 	data[0] = standard_flow;											/* 第 1 字节：流量指令 */
-	data[1] = 0xFF; 												/* Reserved */	/* 保留字节 */
-	data[2] = (fail_safe_mode << 6) | (0b11 << 4) | valve_state; 	/* Bit 5 and 6 are reserved */	/* 高 2 位失效安全模式 + 中间 2 位固定 1 + 低 4 位阀状态 */
-	data[3] = data[4] = data[5] = data[6] = data[7] = 0xFF;			/* All reserved */	/* 剩余 5 字节保留，链式赋值一次写完 */
+	data[1] = 0xFF; 												/* 保留位 */	/* 保留字节 */
+	data[2] = (fail_safe_mode << 6) | (0b11 << 4) | valve_state; 		/* 高 2 位失效安全模式 + 中间 2 位固定 1 + 低 4 位阀状态 */
+	data[3] = data[4] = data[5] = data[6] = data[7] = 0xFF;				/* 剩余 5 字节保留，链式赋值一次写完 */
 	return CAN_Send_Message(ID, data);									/* 广播发出 */
 }
 
-/*
- * Read an auxiliary valve command from any ECU - Broadcast in other words
- * PGN: 0x00FE30 (65072) to 0x00FE3F (65087)
- */
+/* * 读取任意 ECU 发来的辅助阀命令——也就是广播报文 * PGN: 0x00FE30 (65072) ~ 0x00FE3F (65087) */
 void ISO_11783_Read_Auxiliary_Valve_Command(J1939 *j1939, uint8_t SA, uint8_t valve_number, uint8_t data[]) {
 	j1939->from_other_ecu_auxiliary_valve_command[valve_number].standard_flow = data[0];				/* 流量指令 */
 	j1939->from_other_ecu_auxiliary_valve_command[valve_number].fail_safe_mode = data[2] >> 6;			/* 右移 6 位取高 2 位：失效安全模式 */

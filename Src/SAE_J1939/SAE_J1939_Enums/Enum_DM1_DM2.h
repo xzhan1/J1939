@@ -38,9 +38,9 @@
 #ifndef SAE_J1939_ENUMS_SAE_J1939_ENUM_DM1_DM2_H_
 #define SAE_J1939_ENUMS_SAE_J1939_ENUM_DM1_DM2_H_
 
-/* Notice that the DM2 error messages is previously activated DM1 error messages */	/* 注意：DM2 里的故障码就是"曾经激活过的 DM1 故障码"，布局完全一样，只是语义是历史的 */
+	/* 注意：DM2 里的故障码就是"曾经激活过的 DM1 故障码"，布局完全一样，只是语义是历史的 */
 typedef enum {
-	/* FMI codes */											/* FMI：故障模式标识，5 bit，取值 0~31 */
+		/* FMI：故障模式标识，5 bit，取值 0~31 */
 	FMI_ABOVE_NORMAL_MOST_SEVERE = 0x0U,					/* 0：数据有效但高于正常范围，最严重（如油压超高） */
 	FMI_BELOW_NORMAL_MOST_SEVERE = 0x1U,					/* 1：数据有效但低于正常范围，最严重（最常见，如油压过低） */
 	FMI_DATA_ERRATIC = 0x2U,								/* 2：数据间歇/不稳定（信号抖动） */
@@ -64,7 +64,7 @@ typedef enum {
 	FMI_DATA_DRIFTED_HIGH = 0x14U,							/* 20：数据向高侧漂移 */
 	FMI_DATA_DRIFTED_LOW = 0x15U,							/* 21：数据向低侧漂移 */
 	FMI_NOT_AVAILABLE = 0x1FU,								/* 31：数据不可用（传感器没上电/未就绪） */
-	/* SPN codes */
+	/* SPN 编号表 */
 	SPN_ENGINE_FUEL_FILTER_SUCTION_SIDE_DIFFERENTIAL_PRESSURE_1 = 0x10U, /* 发动机燃油滤清器吸入侧差动压力1 */
 	SPN_ENGINE_EXTENDED_RANGE_FUEL_PRESSURE = 0x12U,           /* 发动机扩展范围燃油压力 */
 	SPN_ENGINE_EXTENDED_RANGE_ENGINE_OIL_PRESSURE = 0x13U,     /* 发动机扩展范围发动机机油压力 */
@@ -319,7 +319,7 @@ typedef enum {
 	SPN_ASR_HILL_HOLDER_SWITCH = 0x241U,                       /* 驱动防滑坡支架开关 */
 	SPN_DRIVE_AXLE_TEMPERATURE = 0x242U,                       /* 驱动车轴温度 */
 	SPN_DRIVE_AXLE_LIFT_AIR_PRESSURE = 0x243U,                 /* 驱动车轴提升空气压力 */
-	SPN_ALTITUDE = 0x244U,                                     /* ALTITUDE */
+	SPN_ALTITUDE = 0x244U,                                     /* 海拔 */
 	SPN_TRANSMISSION_GEAR_RATIO = 0x245U,                      /* 变速器挡位比率 */
 	SPN_AXLE_WEIGHT = 0x246U,                                  /* 车轴重量 */
 	SPN_PITCH = 0x247U,                                        /* 俯仰 */
@@ -970,7 +970,7 @@ typedef enum {
 	SPN_TEST_IDENTIFIERS_SUPPORTED = 0x4CDU,                   /* 测试IDENTIFIERS支持 */
 	SPN_CURRENT_DATA_LINK = 0x4CEU,                            /* 电流数据链路 */
 	SPN_J1939_NETWORK_2 = 0x4CFU,                              /* J1939网络2 */
-	SPN_ISO_9141 = 0x4D0U,                                     /* ISO9141 */
+	SPN_ISO_9141 = 0x4D0U,                                     /* ISO 9141 协议 */
 	SPN_J1850 = 0x4D1U,                                        /* J1850 */
 	SPN_OTHER_MANUFACTURER_SPECIFIED_PORT = 0x4D2U,            /* 其他制造商SPECIFIED端口 */
 	SPN_J1939_NETWORK_3 = 0x4D3U,                              /* J1939网络3 */
@@ -2541,7 +2541,7 @@ typedef enum {
 	SPN_FMSSTANDARD_REQUESTS_SUPPORTED = 0xAF5U,               /* FMS标准REQUESTS支持 */
 	SPN_FMSSTANDARD_SWVERSION_SUPPORTED = 0xAF6U,              /* FMS标准SWVERSION支持 */
 	SPN_ENGINE_FUEL_SHUTOFF_VALVE_2 = 0xAF7U,                  /* 发动机燃油切断阀2 */
-	SPN_KEYPAD = 0xAF8U,                                       /* KEYPAD */
+	SPN_KEYPAD = 0xAF8U,                                       /* 键盘 */
 	SPN_ENGINE_AIR_FILTER_2_DIFFERENTIAL_PRESSURE = 0xAF9U,    /* 发动机空气滤清器2差动压力 */
 	SPN_ENGINE_AIR_FILTER_3_DIFFERENTIAL_PRESSURE = 0xAFAU,    /* 发动机空气滤清器3差动压力 */
 	SPN_ENGINE_AIR_FILTER_4_DIFFERENTIAL_PRESSURE = 0xAFBU,    /* 发动机空气滤清器4差动压力 */
@@ -2875,7 +2875,7 @@ typedef enum {
 	SPN_METHOD_GNSS = 0xC46U,                                  /* 方法GNSS */
 	SPN_DIFFERENTIAL_SOURCE = 0xC47U,                          /* 差动源 */
 	SPN_DIFFERENTIAL_SOURCE_SECONDARY = 0xC48U,                /* 差动源次级 */
-	SPN_DGNSS_FIX = 0xC49U,                                    /* DGNSSFIX */
+	SPN_DGNSS_FIX = 0xC49U,                                    /* DGNSS 定位状态 */
 	SPN_PGN_OF_MESSAGE_BEING_CONFIGURED = 0xC4AU,              /* PGN的报文正在已配置 */
 	SPN_PARAMETER_BEING_INCLUDED = 0xC4BU,                     /* 参数正在包含 */
 	SPN_POSITION_OF_CONFIGURED_PARAMETER = 0xC4CU,             /* 位置的已配置参数 */
@@ -3893,7 +3893,7 @@ typedef enum {
 	SPN_ENGINE_INJECTOR_CYLINDER_1_AND_CYLINDER_4 = 0x7FD03U,  /* 发动机喷油器气缸1和气缸4 */
 	SPN_ENGINE_INJECTOR_CYLINDER_2_AND_CYLINDER_3 = 0x7FD04U,  /* 发动机喷油器气缸2和气缸3 */
 	SPN_ENGINE_INJECTOR_CHARGE_CAPACITOR_SUPPLY_VOLTAGE = 0x7FD05U, /* 发动机喷油器充电CAPACITOR供电电压 */
-	SPN_ECU_CPU = 0x7FD07U,                                    /* ECUCPU */
+	SPN_ECU_CPU = 0x7FD07U,                                    /* ECU 中央处理器 */
 	SPN_ENGINE_INJECTOR_CHARGE_VOLTAGE = 0x7FD0FU,             /* 发动机喷油器充电电压 */
 	SPN_EGR_RESPONSE = 0x7FD10U,                               /* 废气再循环响应 */
 	SPN_EGR_MOTOR_TEMPERATURE_SENSOR = 0x7FD11U,               /* 废气再循环电机温度传感器 */
@@ -3933,4 +3933,4 @@ typedef enum {
 	SPN_EEPROM_CHECKSUM = 0x7FDB4U                             /* EEPROM校验和 */
 }ENUM_CODES;
 
-#endif /* SAE_J1939_ENUMS_SAE_J1939_ENUM_DM1_DM2_H_ */
+#endif /* 头文件保护宏 SAE_J1939_ENUMS_SAE_J1939_ENUM_DM1_DM2_H_ */

@@ -21,18 +21,18 @@
 #ifndef OPEN_SAE_J1939_OPEN_SAE_J1939_STRUCTS_H_
 #define OPEN_SAE_J1939_OPEN_SAE_J1939_STRUCTS_H_
 
- /* For the C89 standard ints */
+ /* C89 标准整型定义 */
 #include "C89_Library.h"								/* 引入 uint8_t / uint32_t / bool 等定长类型定义（C89 没有 stdint.h） */
 
-/* For the C++ standard ints */
+/* C++ 标准整型定义 */
 #ifdef __cplusplus
 #include <cstdint>										/* 用 C++ 编译器编译时，可能还需要 C++ 自己的定长整型 */
 #endif
 
-/* This text name follows 8.3 filename standard - Important if you want to save to SD card */
+/* 文件名遵循 8.3 格式——若要存到 SD 卡（FAT 文件系统），这点很关键 */
 #define INFORMATION_THIS_ECU "ECUINFO.TXT"				/* 本机信息落盘的文件名；8.3 短文件名格式，兼容 FAT 文件系统/SD 卡 */
 
-/* This is the maximum size for transferring data and these can be changed on your own interest */
+/* 这是传输数据的最大长度，可按需自行调整 */
 #define MAX_TP_DT 1785U									/* TP 传输协议单次连接最多能传 1785 字节（255 包 × 7 字节有效数据） */
 #define MAX_IDENTIFICATION 30U							/* 软件/ECU/部件标识里每个字段的最大长度，按需可改大 */
 #define MAX_DM_FIELD 10U								/* 一帧 DM1/DM2 里最多能放的故障码个数（8 字节数据场扣掉 2 字节灯状态后最多 6 个，留了余量） */
@@ -47,7 +47,7 @@
 #define MAX_PROPRIETARY_B_PGNS 2U						/* 本 ECU 关注的 B 类 PGN 个数上限；不用 B 类时设成 0 可省内存 */
 #endif
 
-/* PGN: 0x00E800 - Storing the Acknowledgement from the reading process */
+/* PGN: 0x00E800 —— 存放接收流程解析出的应答（ACK） */
 struct Acknowledgement {								/* 应答帧 ACK（PGN 0xE800）：对“请求”或“传输”的正式回复，说明对方是接受、拒绝还是忙 */
 	uint8_t control_byte;								/* 控制字节：0=接受 1=拒绝 2=暂不能响应 3=拒绝访问…… 详见 Enum_Control_Byte.h */
 	uint8_t group_function_value;						/* 组功能值：具体说明控制字节的原因，例如超时、地址不支持，见 Enum_Group_Function_Value.h */
@@ -56,41 +56,41 @@ struct Acknowledgement {								/* 应答帧 ACK（PGN 0xE800）：对“请求�
 	uint8_t from_ecu_address;							/* 这一帧真正的源地址，方便判断是谁回的话 */
 };
 
-/* PGN: 0x00EC00 - Storing the Transport Protocol Connection Management from the reading process */
+/* PGN: 0x00EC00 —— 存放接收流程解析出的传输协议连接管理（TP.CM） */
 struct TP_CM {											/* 连接管理帧 TP.CM（PGN 0xEC00）：多帧传输的“总控”，负责协商发多少包、什么时候发 */
-	/* General */
+	/* 通用（General） */
 	uint8_t control_byte;								/* 控制字节：16=RTS 请求发送 17=CTS 允许发送 19=EOM_ACK 确认收完 32=BAM 广播 255=ABORT 中止 */
 	bool previous_sequence_numbers[256];				/* 记录哪些包序号已收到，防止重复包/乱序包；下标就是包序号 1~255 */
 
-	/* RTS */
+	/* RTS 请求发送 */
 	uint16_t total_message_size_being_transmitted;		/* 要发送的整条消息总字节数，合法范围 9~1785 */
 	uint8_t number_of_packages_being_transmitted;		/* 一共要发多少个数据包；1785/7=255，所以最大 255 包 */
 
-	/* CTS */
+	/* CTS 允许发送 */
 	uint8_t number_of_packets_to_be_transmitted;		/* 接收方这次允许发送方连续发几包（流控窗口） */
 	uint8_t next_packet_number_transmitted;				/* 接收方要求下一包从第几号开始发 */
 
-	/* EOM */
+	/* EOM 报文结束 */
 	uint16_t total_number_of_bytes_received;			/* 接收侧统计：已经收到的总字节数 */
 	uint8_t total_number_of_packages_received;			/* 接收侧统计：已经收到的总包数 */
 
-	/* Abort */
+	/* Abort 中止 */
 	uint8_t connecting_abort_reason;					/* 中止原因码，见 Enum_Abort_Reason.h（如超时、资源忙、数据错误） */
 	uint8_t connecting_abort_sender;					/* 是谁发起的中止，见 Enum_Abort_Sender.h */
 
-	/* General */
+	/* 通用（General） */
 	uint32_t PGN_of_the_packeted_message;				/* 这些包拼起来之后属于哪个 PGN，例如 0xFEDA */
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00EB00 - Storing the Transport Protocol Data Transfer from the reading process */
+/* PGN: 0x00EB00 —— 存放接收流程解析出的传输协议数据传输（TP.DT） */
 struct TP_DT {											/* 数据传输帧 TP.DT（PGN 0xEB00）：真正装数据的分包，每包 1 字节序号 + 7 字节数据 */
 	uint8_t sequence_number;							/* 包序号，从 1 开始递增；等于总包数时说明这是最后一包 */
 	uint8_t data[MAX_TP_DT];							/* 存放拼装好的完整数据；接收时当缓冲区，发送时当数据来源 */
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00EE00 - Storing the Address claimed from the reading process */
+/* PGN: 0x00EE00 —— 存放接收流程解析出的地址声明（Address Claimed） */
 struct Name {											/* 名称 NAME（PGN 0xEE00）：每个 ECU 的 64 位“身份证”，地址声明时广播出去，位数越低优先级越高 */
 	uint32_t identity_number;							/* 21 位，ECU 唯一编号（通常是序列号），0~2097151 */
 	uint16_t manufacturer_code;							/* 11 位，制造商代码，由 SAE 分配，0~2047 */
@@ -104,14 +104,14 @@ struct Name {											/* 名称 NAME（PGN 0xEE00）：每个 ECU 的 64 位�
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00EF00 - Proprietary A where the data is manufacturer specific */
+/* PGN: 0x00EF00 —— Proprietary A，数据内容由厂家自定义 */
 typedef struct Proprietary_A {							/* 厂商自定义 A（PGN 0xEF00）：点对点发送，内容厂家自己定义，协议栈只负责搬运 */
 	uint16_t total_bytes;								/* 本次数据的实际长度 */
 	uint8_t data[MAX_PROPRIETARY_A];					/* 数据本体，长度上限由 MAX_PROPRIETARY_A 决定 */
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 } Proprietary_A;
 
-/* PGN: 0x00FF00 <-> 0x00FFFF - Proprietary B PGN range, where the data is manufacturer specific */
+/* PGN: 0x00FF00 ~ 0x00FFFF —— Proprietary B 的 PGN 区间，数据内容由厂家自定义 */
 typedef struct Proprietary_B {							/* 厂商自定义 B（PGN 0xFF00~0xFFFF）：广播式，每个 PGN 含义由厂家约定 */
 	uint32_t pgn;										/* 本条记录对应哪个具体的 B 类 PGN；不填就无法收发 */
 	uint16_t total_bytes;								/* 本次数据的实际长度 */
@@ -119,15 +119,15 @@ typedef struct Proprietary_B {							/* 厂商自定义 B（PGN 0xFF00~0xFFFF）
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 } Proprietary_B;
 
-/* This struct holds manufacturer specific data */
+/* 该结构体存放厂家自定义数据 */
 struct Proprietary {									/* A 类只有一份，B 类可以有多份（不同的 PGN），打包在一起方便整体清零和传参 */
 	struct Proprietary_A proprietary_A;					/* 最近一次收到的 A 类数据 */
 	struct Proprietary_B proprietary_B[MAX_PROPRIETARY_B_PGNS];	/* 关注的若干个 B 类 PGN 的数据 */
 };
 
-/* PGN: 0x00FECA - Storing the DM1 Active diagnostic trouble codes from the reading process */
+/* PGN: 0x00FECA —— 存放接收流程解析出的 DM1 当前活动故障码 */
 struct DM1 {											/* DM1（PGN 0xFECA）：当前活动故障码，仪表盘上亮灯就靠它，1 秒广播一次 */
-	/* These are SAE lamps can have 1 = ON and 0 = OFF */
+	/* SAE 指示灯状态：1 = 点亮，0 = 熄灭 */
 	uint8_t SAE_lamp_status_malfunction_indicator;		/* 故障指示灯 MIL：1=点亮 0=熄灭 */
 	uint8_t SAE_lamp_status_red_stop;					/* 红色停车灯：1=点亮 0=熄灭，最高严重级别 */
 	uint8_t SAE_lamp_status_amber_warning;				/* 黄色警告灯：1=点亮 0=熄灭 */
@@ -137,7 +137,7 @@ struct DM1 {											/* DM1（PGN 0xFECA）：当前活动故障码，仪表�
 	uint8_t SAE_flash_lamp_amber_warning;				/* 黄色警告灯是否闪烁 */
 	uint8_t SAE_flash_lamp_protect_lamp;				/* 保护灯是否闪烁 */
 
-	/* Fault location, problem and codes */
+	/* 故障部位、故障类型与故障码 */
 	uint32_t SPN [MAX_DM_FIELD];						/* SPN：出问题的部件/参数编号（如 0x64 = 机油压力），一个故障由 SPN+FMI 共同定位 */
 	uint8_t FMI [MAX_DM_FIELD];							/* FMI：故障类型（如 3=电压过高 4=电压过低），见 Enum_DM1_DM2.h 的 FMI_ 开头的枚举 */
 	uint8_t SPN_conversion_method [MAX_DM_FIELD];		/* SPN 换算方法：1=按新版方法换算；0=旧版三种方法之一，具体哪一种要问厂家 */
@@ -145,7 +145,7 @@ struct DM1 {											/* DM1（PGN 0xFECA）：当前活动故障码，仪表�
 	uint8_t from_ecu_address [MAX_DM_FIELD];			/* 这个故障码是哪个 ECU 报的，便于多 ECU 系统里溯源 */
 };
 
-/* PGN: 0x00D800 - Storing the DM15 response from the reading process */
+/* PGN: 0x00D800 —— 存放接收流程解析出的 DM15 内存应答 */
 struct DM15 {											/* DM15（PGN 0xD800）：对 DM14“内存读写请求”的应答，告诉你能不能读、长度多少、要不要输入密钥 */
 	uint16_t number_of_allowed_bytes;					/* 允许读/写的字节数，0~255（字段是 16 位，但标准只用到 8 位） */
 	uint8_t status;										/* 应答状态：0=允许 1=忙 2=拒绝 3=需要密钥 4=密钥正确…… */
@@ -155,14 +155,14 @@ struct DM15 {											/* DM15（PGN 0xD800）：对 DM14“内存读写请求�
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00D700 - Storing the DM16 binary data transfer from the reading process */
+/* PGN: 0x00D700 —— 存放接收流程解析出的 DM16 二进制数据传输 */
 struct DM16 {											/* DM16（PGN 0xD700）：内存读写时搬运二进制数据块的载体 */
 	uint8_t number_of_occurences;						/* 本次传了多少字节的二进制数据 */
 	uint8_t raw_binary_data[255];						/* 数据本体，最大 255 字节 */
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* Storing the error codes from the reading process */
+/* 存放从接收流程中解析出的故障码 */
 struct DM {												/* 诊断相关的接收缓存汇总，一个成员对应一种 DM 报文 */
 	uint8_t errors_dm1_active;							/* 当前 DM1 里一共有几个活动故障 */
 	uint8_t errors_dm2_active;							/* 当前 DM2 里一共有几个历史故障 */
@@ -170,17 +170,17 @@ struct DM {												/* 诊断相关的接收缓存汇总，一个成员对应
 	struct DM1 dm2;										/* 最近一帧 DM2 的内容（DM2 是已消失的历史故障） */
 	struct DM15 dm15;									/* 最近一次 DM15 应答 */
 	struct DM16 dm16;									/* 最近一次 DM16 数据块 */
-	/* Add more DM here */
+	/* 在此继续添加其他 DM 报文 */
 };
 
-/* PGN: 0x00FEDA - Storing the software identification from the reading process */
+/* PGN: 0x00FEDA —— 存放接收流程解析出的软件标识 */
 typedef struct Software_identification {				/* 软件标识（PGN 0xFEDA）：软件版本号字符串，常用 ASCII */
 	uint8_t number_of_fields;							/* 实际有效的字节数，后面数组里超过这个长度的内容是无效的 */
 	uint8_t identifications[MAX_IDENTIFICATION];		/* 软件标识内容，通常直接当字符串打印 */
 	uint8_t from_ecu_address;							/* 这份数据来自哪个 ECU */
 } Software_identification;
 
-/* PGN: 0x00FDC5 - Storing the ECU identification from the reading process */
+/* PGN: 0x00FDC5 —— 存放接收流程解析出的 ECU 标识 */
 typedef struct ECU_identification {						/* ECU 标识（PGN 0xFDC5）：4 个用 '*' 分隔的 ASCII 字段拼在一起 */
 	uint8_t length_of_each_field;						/* 每个字段的长度；这是本库为了方便使用额外加的，标准里没有 */
 	uint8_t ecu_part_number[MAX_IDENTIFICATION];		/* 零件号 */
@@ -190,7 +190,7 @@ typedef struct ECU_identification {						/* ECU 标识（PGN 0xFDC5）：4 个�
 	uint8_t from_ecu_address;							/* 这份数据来自哪个 ECU */
 } ECU_identification;
 
-/* PGN: 0x00FEEB - Storing the component identification from the reading process */
+/* PGN: 0x00FEEB —— 存放接收流程解析出的部件标识 */
 typedef struct Component_identification {				/* 部件标识（PGN 0xFEEB）：同样是 4 个 '*' 分隔字段 */
 	uint8_t length_of_each_field;						/* 每个字段的长度（本库自加的辅助字段） */
 	uint8_t component_product_date[MAX_IDENTIFICATION];	/* 生产日期 */
@@ -200,21 +200,21 @@ typedef struct Component_identification {				/* 部件标识（PGN 0xFEEB）：�
 	uint8_t from_ecu_address;							/* 这份数据来自哪个 ECU */
 } Component_identification;
 
-/* This struct is used to contain the vehicle's own information */
+/* 该结构体存放本车（本 ECU）自身的全部信息 */
 typedef struct Vehicle_Identification {					/* 车辆识别信息：VIN 车架号 */
 	uint8_t length_of_vin;								/* VIN 实际长度，标准固定 17，但这里留了变量方便调试 */
 	uint8_t vin[MAX_VEHICLE_IDENTIFICATION];			/* 17 位 ASCII 车架号 */
 } Vehicle_identification;
 
-/* Storing the identifications from the reading process */
+/* 存放接收流程解析出的各类标识 */
 struct Identifications {								/* 把 4 种标识打包，本机配置和接收缓存都用它，省得到处传 4 个参数 */
 	struct Software_identification software_identification;	/* 软件标识 */
 	struct ECU_identification ecu_identification;		/* ECU 标识 */
 	struct Component_identification component_identification;	/* 部件标识 */
-	struct Vehicle_Identification vehicle_identification;	/* VIN */
+	struct Vehicle_Identification vehicle_identification;	/* VIN（车辆识别码） */
 };
 
-/* PGN: 0x00FE30 (65072) to 0x00FE3F (65087) */
+/* PGN 区间：0x00FE30 (65072) ~ 0x00FE3F (65087) */
 struct Auxiliary_valve_command {						/* ISO 11783-7 辅助阀指令：给液压阀下命令（农机/工程机械常用） */
 	uint8_t standard_flow;								/* 标准流量指令，0=不动作，越大开度越大 */
 	uint8_t fail_safe_mode;								/* 失效安全模式：出故障时阀是否回中位 */
@@ -222,7 +222,7 @@ struct Auxiliary_valve_command {						/* ISO 11783-7 辅助阀指令：给液压
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00FE10 (65040) to 0x00FE1F (65055) */
+/* PGN 区间：0x00FE10 (65040) ~ 0x00FE1F (65055) */
 struct Auxiliary_valve_estimated_flow {					/* 辅助阀预计流量：阀自己估出来“我大概流了多少油”，反馈给上位机 */
 	uint8_t extend_estimated_flow_standard;				/* 伸出方向的预计流量 */
 	uint8_t retract_estimated_flow_standard;			/* 缩回方向的预计流量 */
@@ -232,7 +232,7 @@ struct Auxiliary_valve_estimated_flow {					/* 辅助阀预计流量：阀自己
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00C400 (50176) */
+/* PGN：0x00C400 (50176) —— 通用阀命令 */
 struct General_purpose_valve_command {					/* 通用阀指令：比辅助阀多了 16 位扩展流量字段 */
 	uint8_t standard_flow;								/* 标准流量指令 */
 	uint8_t fail_safe_mode;								/* 失效安全模式 */
@@ -241,7 +241,7 @@ struct General_purpose_valve_command {					/* 通用阀指令：比辅助阀多�
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00C600 (50688) */
+/* PGN：0x00C600 (50688) —— 通用阀估算流量 */
 struct General_purpose_valve_estimated_flow {			/* 通用阀预计流量：标准流量 + 扩展流量两套反馈 */
 	uint8_t extend_estimated_flow_standard;				/* 伸出方向标准流量 */
 	uint8_t retract_estimated_flow_standard;			/* 缩回方向标准流量 */
@@ -253,7 +253,7 @@ struct General_purpose_valve_estimated_flow {			/* 通用阀预计流量：标�
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* PGN: 0x00FF20 (65312) to 0x00FF2F (65327) */
+/* PGN 区间：0x00FF20 (65312) ~ 0x00FF2F (65327) */
 struct Auxiliary_valve_measured_position {				/* 辅助阀实测位置：阀芯到底伸到哪了，用于闭环控制 */
 	uint16_t measured_position_percent;					/* 以百分比表示的位置 */
 	uint8_t valve_state;								/* 阀状态 */
@@ -261,7 +261,7 @@ struct Auxiliary_valve_measured_position {				/* 辅助阀实测位置：阀芯�
 	uint8_t from_ecu_address;							/* 这一帧的源地址 */
 };
 
-/* This struct is used for save information and load information from hard drive/SD-card/flash etc. due to the large size of J1939 */
+/* 该结构体用于把信息存到硬盘 / SD 卡 / Flash 或从中加载——J1939 结构体太大，常需持久化 */
 typedef struct {										/* 本机需要掉电保存的信息：J1939 结构体太大，只存这几个关键字段就够恢复现场 */
 	struct Name this_name;								/* 本机的 64 位 NAME（地址声明时要用，必须保存） */
 	uint8_t this_ECU_address;							/* 本机当前使用的地址 */
@@ -269,19 +269,19 @@ typedef struct {										/* 本机需要掉电保存的信息：J1939 结构体
 	struct Vehicle_Identification this_vehicle_identification;	/* 本机的 VIN */
 } Information_this_ECU;
 
-/* This struct is used for handling J1939 information */
+/* 该结构体是 J1939 的总上下文，承载全部运行状态 */
 typedef struct {										/* ★ 核心结构体：一个 J1939 实例 = 一个 ECU 的全部上下文，函数都围绕它传参 */
-	/* Latest CAN message */
+	/* 最近一帧 CAN 报文 */
 	uint32_t ID;										/* 最近一次收发/解析的 29 位扩展 CAN ID */
 	uint8_t data[8];									/* 最近一次收发/解析的 8 字节数据场 */
 	bool ID_and_data_is_updated;						/* 有新的 ID/数据写入时置 true，上层（如 C++ 界面）据此判断要不要刷新 */
 
-	/* Store addresses of ECU */
+	/* 存放网络上各 ECU 的地址表 */
 	uint8_t number_of_other_ECU;						/* 总线上已发现的其他 ECU 个数 */
 	uint8_t number_of_cannot_claim_address;				/* 地址声明失败（无人应答或冲突未解决）的 ECU 个数 */
 	uint8_t other_ECU_address[255];						/* 其他 ECU 的地址表，下标 0~254；0xFF 表示该位置为空，不是真实地址 */
 
-	/* Temporary store the information from the reading process - SAE J1939 */
+	/* 临时存放接收流程解析出的 SAE J1939 信息 */
 	struct Name from_other_ecu_name;					/* 收到的 NAME（地址声明） */
 	struct Acknowledgement from_other_ecu_acknowledgement;	/* 收到的 ACK */
 	struct TP_CM from_other_ecu_tp_cm;					/* 收到的 TP.CM */
@@ -290,30 +290,30 @@ typedef struct {										/* ★ 核心结构体：一个 J1939 实例 = 一个 
 	struct Identifications from_other_ecu_identifications;	/* 收到的各类标识 */
 	struct Proprietary from_other_ecu_proprietary;		/* 收到的厂商自定义数据 */
 
-	/* Temporary hold this values for this ECU when we are going to send data */
+	/* 发送前暂存本 ECU 的待发数据 */
 	struct TP_CM this_ecu_tp_cm;						/* 本机作为发送方/接收方时，TP 协商过程的中间状态 */
 	struct TP_DT this_ecu_tp_dt;						/* 本机准备发送的大数据（发送缓冲区） */
 
-	/* Temporary store the valve information from the reading process - ISO 11783-7 */
+	/* 临时存放接收流程解析出的 ISO 11783-7 阀门信息 */
 	struct Auxiliary_valve_estimated_flow from_other_ecu_auxiliary_valve_estimated_flow[16];	/* 最多 16 个辅助阀的预计流量（ISO 11783 一个阀组最多 16 个阀） */
 	struct Auxiliary_valve_measured_position from_other_ecu_auxiliary_valve_measured_position[16];	/* 最多 16 个辅助阀的实测位置 */
 	struct General_purpose_valve_estimated_flow from_other_ecu_general_purpose_valve_estimated_flow;	/* 通用阀预计流量 */
 	struct Auxiliary_valve_command from_other_ecu_auxiliary_valve_command[16];	/* 收到的 16 个辅助阀指令 */
 	struct General_purpose_valve_command from_other_ecu_general_purpose_valve_command;	/* 收到的通用阀指令 */
 
-	/* For ID information about this ECU - SAE J1939 */
+	/* 本 ECU 的 SAE J1939 标识信息 */
 	Information_this_ECU information_this_ECU;			/* 本机身份信息（地址、NAME、标识、VIN） */
 	struct DM this_dm;									/* 本机要上报的诊断故障（DM1/DM2 的发送源） */
 	struct Proprietary this_proprietary;				/* 本机要发送的厂商自定义数据 */
 
-	/* For valve information about this ECU - ISO 11783-7 */
+	/* 本 ECU 的 ISO 11783-7 阀门信息 */
 	struct Auxiliary_valve_estimated_flow this_auxiliary_valve_estimated_flow[16];	/* 本机 16 个辅助阀的预计流量（准备上报） */
 	struct Auxiliary_valve_measured_position this_auxiliary_valve_measured_position[16];	/* 本机 16 个辅助阀的实测位置（准备上报） */
 	struct General_purpose_valve_estimated_flow this_general_purpose_valve_estimated_flow;	/* 本机通用阀预计流量（准备上报） */
 
 } J1939;
 
-/* Enum for SAE J1939 application information */
+/* SAE J1939 应用层信息枚举 */
 typedef enum {											/* 回调函数里用来告诉上层“这次收到的是哪种应用层数据” */
   IDENTIFICATION_SOFTWARE,								/* 软件标识 0xFEDA */
   IDENTIFICATION_ECU,									/* ECU 标识 0xFDC5 */
@@ -322,7 +322,7 @@ typedef enum {											/* 回调函数里用来告诉上层“这次收到的�
   PROPRIETARY_B											/* 厂商自定义 B 0xFF00~0xFFFF */
 } SAE_Application_Info_Type;
 
-/* This struct is used to signal application information sent from another ECU over SAE J1939 */
+/* 该结构体承载从其他 ECU 收到的 SAE J1939 应用层数据 */
 typedef struct{											/* 应用层回调的统一载体：一个类型标志 + 一个联合体指针，指向对应结构体 */
   SAE_Application_Info_Type type;						/* 当前联合体里是哪一种数据，必须先看它再取指针 */
   union {												/* 匿名联合体，用起来就像结构体的成员，省一层点号 */
@@ -334,4 +334,4 @@ typedef struct{											/* 应用层回调的统一载体：一个类型标志
   };
 } SAE_Application_Info;
 
-#endif /* OPEN_SAE_J1939_OPEN_SAE_J1939_STRUCTS_H_ */
+#endif /* 头文件保护宏 OPEN_SAE_J1939_OPEN_SAE_J1939_STRUCTS_H_ */

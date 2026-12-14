@@ -17,14 +17,14 @@
  */
 
 #include <errno.h>						/* errno 错误码 */
-#include <stdbool.h>					/* bool */
-#include <stdio.h>						/* printf / perror */
+#include <stdbool.h>					/* 布尔类型 */
+#include <stdio.h>						/* 日志输出：printf / perror */
 #include <stdlib.h>						/* exit 等 */
-#include <string.h>						/* strcpy / memset / memcpy */
-#include <unistd.h>						/* read / write / close / usleep */
+#include <string.h>						/* 内存与字符串：strcpy / memset / memcpy */
+#include <unistd.h>						/* 文件与延时：read / write / close / usleep */
 
 #include <sys/ioctl.h>					/* ioctl：查询网卡索引 */
-#include <sys/socket.h>					/* socket / bind / setsockopt */
+#include <sys/socket.h>					/* SocketCAN 相关：socket / bind / setsockopt */
 #include <sys/types.h>					/* 基础类型 */
 
 #include <linux/can.h>					/* struct can_frame：Linux CAN 帧结构 */
@@ -33,12 +33,12 @@
 
 #include "SocketCAN.h"					/* 本模块自己的声明（默认网卡名、超时时间等） */
 
-// Global variables
+// 全局变量
 int can_socket = -1;					/* CAN 套接字描述符，-1 表示未打开 */
 bool can_initialized = false;			/* 是否已初始化完成 */
 static uint8_t can_last_dlc = 8;		/* 上一帧的实际长度，供 CAN_Get_Last_DLC() 读取 */
 
-// Function to initialize SocketCAN
+// SocketCAN 初始化函数
 int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" */
   struct ifreq ifr;						/* 用来查询网卡索引的结构体 */
   struct sockaddr_can addr;				/* CAN 套接字地址 */
@@ -49,7 +49,7 @@ int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" 
     return 0; // Already initialized	/* 已经初始化过就直接返回，重复调用是安全的 */
   }
 
-  // Create the socket
+  // 创建 socket
   can_socket = socket(PF_CAN, SOCK_RAW, CAN_RAW);	/* 创建 CAN 原始套接字：协议族 PF_CAN，类型 RAW */
   if (can_socket < 0) {								/* 创建失败（没装 can 驱动/没权限） */
     perror("Error while opening CAN socket");
@@ -57,7 +57,7 @@ int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" 
   }
 
   if (SOCKETCAN_RCVTIMEOUT > 0) {
-    // Setting a SOCKETCAN_RCVTIMEOUT-second read timeout
+    // 设置读超时：SOCKETCAN_RCVTIMEOUT 秒
     if (setsockopt(can_socket, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0) {	/* 设置读超时，避免 read() 永久阻塞 */
       perror("setsockopt(SO_RCVTIMEO)");
       close(can_socket);							/* 出错要把已打开的 socket 关掉，防止句柄泄漏 */
@@ -65,7 +65,7 @@ int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" 
     }
   }
 
-  // Disable reception of own messages
+  // 关闭“接收自己发出的报文”
   int disable_loopback = 0;							/* 0 = 不回环：自己发的报文不会又收到一遍 */
   if (setsockopt(can_socket, SOL_CAN_RAW, CAN_RAW_RECV_OWN_MSGS,
                  &disable_loopback, sizeof(disable_loopback)) < 0) {
@@ -74,7 +74,7 @@ int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" 
     return -1;
   }
 
-  // Specify the CAN interface
+  // 指定 CAN 接口（如 can0）
   strcpy(ifr.ifr_name, ifname);						/* 把网卡名拷进 ifreq */
   if (ioctl(can_socket, SIOCGIFINDEX, &ifr) < 0) {	/* 用 ioctl 换取网卡索引号 */
     fprintf(stderr, "Error getting interface index for '%s'", ifname);
@@ -83,7 +83,7 @@ int socketcan_setup(const char *ifname) {	/* 参数：网卡名，例如 "can0" 
     return -1;
   }
 
-  // Bind the socket to the CAN interface
+  // 把 socket 绑定到该 CAN 接口
   addr.can_family = AF_CAN;							/* 地址族固定 AF_CAN */
   addr.can_ifindex = ifr.ifr_ifindex;				/* 绑定到刚才查到的网卡 */
   if (bind(can_socket, (struct sockaddr *)&addr, sizeof(addr)) < 0) {	/* 绑定失败（网卡没 up？） */
@@ -101,7 +101,7 @@ bool socketcan_is_initialized() { return can_initialized; }		/* 查询当前是�
 
 uint8_t socketcan_get_last_dlc(void) { return can_last_dlc; }	/* 取出上一帧的真实数据长度 */
 
-// Transmit a CAN message
+// Transmit a CAN message //发送CAN消息
 int socketcan_transmit(uint32_t ID, uint8_t data[], uint8_t DLC) {
   if (!socketcan_is_initialized()) {				/* 懒初始化：第一次发送时自动打开套接字 */
     socketcan_setup(SOCKETCAN_IFNAME);
@@ -124,7 +124,7 @@ int socketcan_transmit(uint32_t ID, uint8_t data[], uint8_t DLC) {
   return (bytes_sent == sizeof(frame)) ? 0 : -1;	/* 整帧写成功才算成功 */
 }
 
-// Receive a CAN message (non-blocking recommended)
+// 接收CAN消息（推荐非阻塞）
 int socketcan_receive(uint32_t *ID, uint8_t data[], bool *is_new_message) {
   if (!socketcan_is_initialized()) {				/* 懒初始化 */
     socketcan_setup(SOCKETCAN_IFNAME);
@@ -143,14 +143,14 @@ int socketcan_receive(uint32_t *ID, uint8_t data[], bool *is_new_message) {
     return -1;
   }
 
-  // Extract the ID, masking out flags
+  //提取 ID，屏蔽标志
   if (frame.can_id & CAN_EFF_FLAG) {				/* 判断是扩展帧还是标准帧 */
     *ID = frame.can_id & CAN_EFF_MASK; // 29-bit ID	/* 用 0x1FFFFFFF 掩掉标志位，只留 29 位 ID */
   } else {
     *ID = frame.can_id & CAN_SFF_MASK; // 11-bit ID	/* 标准帧只留 11 位 */
   }
 
-  // Copy up to 8 bytes of data
+  // 最多复制 8 个字节的数据
   uint8_t len = (frame.can_dlc <= 8) ? frame.can_dlc : 8;	/* 防御性处理：DLC 理论上不会超过 8 */
   can_last_dlc = len;								/* 记下长度，TP 末包判断要用 */
   memcpy(data, frame.data, len);					/* 拷有效字节 */

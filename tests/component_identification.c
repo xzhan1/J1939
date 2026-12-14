@@ -13,7 +13,7 @@
 #include <string.h>
 #include "Open_SAE_J1939/Open_SAE_J1939.h"
 
-/* A synchronous, in-memory link. No CAN interface or device is opened. */
+/* 同步的内存回环链路：不打开任何 CAN 接口或设备 */
 typedef struct {
     uint32_t id;
     uint8_t data[8];
@@ -43,7 +43,7 @@ static void delay_ms(uint8_t milliseconds) {
     (void)milliseconds;						/* 测试不需要真延时 */
 }
 
-/* A component identification that fits MAX_IDENTIFICATION still reassembles over TP after the length bounds. */
+/* 即使部件标识不超 MAX_IDENTIFICATION，长度校验通过后仍会走 TP 拼包 */
 int main(void) {
     J1939 requester = {0};					/* 请求方 */
     J1939 responder = {0};					/* 应答方 */

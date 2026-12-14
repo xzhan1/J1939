@@ -14,7 +14,7 @@
 #include <string.h>
 #include "Open_SAE_J1939/Open_SAE_J1939.h"
 
-/* A synchronous, in-memory link. No CAN interface or device is opened. */
+/* 同步的内存回环链路：不打开任何 CAN 接口或设备 */
 typedef struct {							/* 一帧的简化表示 */
     uint32_t id;							/* 29 位 ID */
     uint8_t data[8];						/* 8 字节数据 */
@@ -58,11 +58,11 @@ int main(void) {
     CAN_Set_Callback_Functions(send_frame, read_frame, NULL, delay_ms);	/* 把内存收发函数挂到硬件层（抓包回调传 NULL） */
 
     SAE_J1939_Send_Request_Software_Identification(&requester, 0xA2);	/* 第 1 步：请求方发 REQUEST（PGN 0xFEDA）给 0xA2 */
-    Open_SAE_J1939_Listen_For_Messages(&responder); /* request -> RTS */	/* 第 2 步：应答方收到请求，回 RTS（16） */
-    Open_SAE_J1939_Listen_For_Messages(&requester); /* RTS -> CTS */		/* 第 3 步：请求方收到 RTS，回 CTS（17）允许发包 */
+    Open_SAE_J1939_Listen_For_Messages(&responder); 	/* 第 2 步：应答方收到请求，回 RTS（16） */
+    Open_SAE_J1939_Listen_For_Messages(&requester); 	/* 第 3 步：请求方收到 RTS，回 CTS（17）允许发包 */
     for (i = 0; i < 3; i++) {											/* 循环 3 轮，每轮搬一个 DT 包 */
-        Open_SAE_J1939_Listen_For_Messages(&responder); /* CTS -> DT */	/* 应答方看到 CTS，发一个 DT 包（7 字节） */
-        Open_SAE_J1939_Listen_For_Messages(&requester); /* DT -> CTS/EOM */	/* 请求方收到 DT；收到最后一包时回 EOM_ACK */
+        Open_SAE_J1939_Listen_For_Messages(&responder); 	/* 应答方看到 CTS，发一个 DT 包（7 字节） */
+        Open_SAE_J1939_Listen_For_Messages(&requester); 	/* 请求方收到 DT；收到最后一包时回 EOM_ACK */
     }
 
     if (requester.from_other_ecu_identifications.software_identification.number_of_fields != 15 ||	/* 校验拼包长度 */
@@ -71,7 +71,7 @@ int main(void) {
         return 1;															/* 非 0 退出码 = 测试失败 */
     }
 
-    /* The final DT must produce EOM, not overwrite its totals with abort fields. */
+    /* 最后一帧 TP.DT 必须产生 EOM，不能把总长度字段覆盖成中止字段 */
     if (sent != received + 1 || frames[received].id != 0x1CECA290UL ||	/* 还剩恰好 1 帧未读，且 ID = 0x1CECA290（PF=0xEC 是 TP.DT，DA=0xA2，SA=0x90） */
         memcmp(frames[received].data, expected_eom, 8) != 0) {			/* 且这帧内容正是 EOM_ACK */
         fprintf(stderr, "EOM must acknowledge 16 bytes in 3 packets\n");

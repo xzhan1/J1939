@@ -10,10 +10,10 @@
 #ifndef SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_SENDER_H
 #define SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_SENDER_H
 
-/* Abort reason sender enums */
+/* 中止发起方（Abort Sender）枚举 */
 typedef enum {
     ORIGINATOR = 0x01U,		/* 1：发送方（原本要发数据的那一端）主动中止 */
     RESPONDER = 0x02U		/* 2：接收方（应答/收数据的那一端）主动中止 */
 }ENUM_ABORT_SENDER_CODES;
 
-#endif //SAE_J1939_SAE_J1939_ENUMS_SAE_J1939_ENUM_ABORT_SENDER_H
+#endif // 头文件保护宏结束

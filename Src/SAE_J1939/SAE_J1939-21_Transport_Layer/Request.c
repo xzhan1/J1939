@@ -18,23 +18,20 @@
 
 #include "Transport_Layer.h"												/* 传输层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../../ISO_11783/ISO_11783-7_Application_Layer/Application_Layer.h"	/* ISO 11783-7 阀类应答函数 */
 #include "../SAE_J1939-73_Diagnostics_Layer/Diagnostics_Layer.h"			/* DM1/DM2/DM3 等诊断应答函数 */
 #include "../SAE_J1939-71_Application_Layer/Application_Layer.h"			/* 标识类数据应答函数 */
 #include "../SAE_J1939-81_Network_Management_Layer/Network_Management_Layer.h"	/* 地址声明相关函数 */
 
-/*
- * Read a PGN request from another ECU about PGN information at this ECU. All listed PGN should be here
- * PGN: 0x00EA00 (59904)
- */
+/* * 处理其他 ECU 对本机 PGN 数据的请求。本机支持的所有 PGN 都应在这里应答 * PGN: 0x00EA00 (59904) */
 void SAE_J1939_Read_Request(J1939* j1939, uint8_t SA, uint8_t data[])
 {
     uint32_t PGN = ((uint32_t)data[2] << 16) | ((uint32_t)data[1] << 8) | data[0];	/* 把 3 字节小端拼成 24 位 PGN；先强转 uint32_t 再移位，防止 uint8_t 左移溢出 */
 
-    // Determine response DA for the existing DM request cases:
-    //   - Broadcast request (DA=0xFF) → respond broadcast (BAM)
-    //   - Unicast request              → respond to the requester (SA)
+    // 为现有的 DM 请求分支确定应答目标地址：
+    // - 广播请求（DA=0xFF）→ 以广播方式（BAM）应答
+    // - 单播请求 → 回给请求方（SA）
     uint8_t request_da     = (uint8_t)((j1939->ID >> 8) & 0xFFU);					/* 从当前帧 ID 里取出 PS 字段，即这条请求本来是发给谁的（0xFF=广播） */
     uint8_t dm_response_da = (request_da == 0xFFU) ? 0xFFU : SA;					/* 广播来的请求就用 BAM 广播回去；点对点来的请求就回给请求者 SA */
 
@@ -138,15 +135,12 @@ void SAE_J1939_Read_Request(J1939* j1939, uint8_t SA, uint8_t data[])
     }
 }
 
-/*
- * Request PGN information at other ECU
- * PGN: 0x00EA00 (59904)
- */
+/* * 向其他 ECU 请求它上面的 PGN 数据 * PGN: 0x00EA00 (59904) */
 ENUM_J1939_STATUS_CODES SAE_J1939_Send_Request(J1939 *j1939, uint8_t DA, uint32_t PGN_code) {
 	uint8_t PGN[3];																/* 请求报文只有 3 字节数据 */
-    PGN[0] = (uint8_t)(PGN_code);                 /* PGN least significant bit */	/* 低字节放第一个 */
-    PGN[1] = (uint8_t)(PGN_code >> 8);            /* PGN mid bit */				/* 中字节 */
-    PGN[2] = (uint8_t)(PGN_code >> 16);           /* PGN most significant bit */	/* 高字节放最后，小端序 */
+    PGN[0] = (uint8_t)(PGN_code);                 	/* 低字节放第一个 */
+    PGN[1] = (uint8_t)(PGN_code >> 8);            	/* 中字节 */
+    PGN[2] = (uint8_t)(PGN_code >> 16);           	/* 高字节放最后，小端序 */
 
     uint32_t ID = (0x18EAUL << 16) | ((uint32_t)(DA) << 8)						/* 0x18=优先级 6，0xEA=PF(PGN 0xEA00)；DA 放 PS 位置 */
                   | (uint32_t)(j1939->information_this_ECU.this_ECU_address);	/* 最后是本机源地址；每一步都强转 uint32_t 防止移位溢出 */

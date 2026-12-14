@@ -17,37 +17,28 @@
 
 #include "Application_Layer.h"											/* ISO 11783-7 应用层头文件 */
 
-/* Layers */
+/* 各层头文件 */
 #include "../../SAE_J1939/SAE_J1939-21_Transport_Layer/Transport_Layer.h"	/* 请求发送 */
 #include "../../Hardware/Hardware.h"										/* 硬件层 */
 
-/*
- * Request auxiliary valve estimated flow to all ECU
- * PGN: 0x00FE10 (65040) to 0x00FE1F (65055)
- */
+/* * 向所有 ECU 请求辅助阀估算流量 * PGN: 0x00FE10 (65040) ~ 0x00FE1F (65055) */
 ENUM_J1939_STATUS_CODES ISO_11783_Send_Request_Auxiliary_Valve_Estimated_Flow(J1939 *j1939, uint8_t DA, uint8_t valve_number) {
-	return SAE_J1939_Send_Request(j1939, DA, PGN_AUXILIARY_VALVE_ESTIMATED_FLOW_0 + valve_number); /* valve_number can be 0 to 15 */	/* 0 号阀的 PGN 加上阀号，就得到目标阀的 PGN */
+	return SAE_J1939_Send_Request(j1939, DA, PGN_AUXILIARY_VALVE_ESTIMATED_FLOW_0 + valve_number); 	/* 0 号阀的 PGN 加上阀号，就得到目标阀的 PGN */
 }
 
-/*
- * Response the request auxiliary valve estimated flow to all ECU
- * PGN: 0x00FE10 (65040) to 0x00FE1F (65055)
- */
+/* * 应答辅助阀估算流量的请求 * PGN: 0x00FE10 (65040) ~ 0x00FE1F (65055) */
 ENUM_J1939_STATUS_CODES ISO_11783_Response_Request_Auxiliary_Valve_Estimated_Flow(J1939 *j1939, uint8_t valve_number) {
 	uint32_t ID = (0x0CFE << 16) | ((0x10 + valve_number) << 8) | j1939->information_this_ECU.this_ECU_address;	/* 0x0C=优先级 3；0xFE=组 ID；0x10+阀号=PS；末字节源地址 */
 	uint8_t data[8];													/* 8 字节数据场 */
 	data[0] = j1939->this_auxiliary_valve_estimated_flow[valve_number].extend_estimated_flow_standard;		/* 第 1 字节：伸出方向预计流量 */
 	data[1] = j1939->this_auxiliary_valve_estimated_flow[valve_number].retract_estimated_flow_standard;		/* 第 2 字节：缩回方向预计流量 */
-	data[2] = (j1939->this_auxiliary_valve_estimated_flow[valve_number].fail_safe_mode << 6) | (0b11 << 4) | j1939->this_auxiliary_valve_estimated_flow[valve_number].valve_state; 	/* Bit 5 and 6 are reserved */	/* 高 2 位失效安全 + 预留 2 位 + 低 4 位阀状态 */
+	data[2] = (j1939->this_auxiliary_valve_estimated_flow[valve_number].fail_safe_mode << 6) | (0b11 << 4) | j1939->this_auxiliary_valve_estimated_flow[valve_number].valve_state; 		/* 高 2 位失效安全 + 预留 2 位 + 低 4 位阀状态 */
 	data[3] = j1939->this_auxiliary_valve_estimated_flow[valve_number].limit << 5;						/* 限制码放高 3 位，其余位为 0 */
-	data[4] = data[5] = data[6] = data[7] = 0xFF;					/* All reserved */	/* 剩余 4 字节保留 */
+	data[4] = data[5] = data[6] = data[7] = 0xFF;						/* 剩余 4 字节保留 */
 	return CAN_Send_Message(ID, data);									/* 发出 */
 }
 
-/*
- * Read a response request auxiliary valve estimated flow from any ECU - Broadcast in other words
- * PGN: 0x00FE10 (65040) to 0x00FE1F (65055)
- */
+/* * 读取任意 ECU 对辅助阀估算流量请求的应答——也就是广播报文 * PGN: 0x00FE10 (65040) ~ 0x00FE1F (65055) */
 void ISO_11783_Read_Response_Request_Auxiliary_Estimated_Flow(J1939 *j1939, uint8_t SA, uint8_t valve_number, uint8_t data[]) {
 	j1939->from_other_ecu_auxiliary_valve_estimated_flow[valve_number].extend_estimated_flow_standard = data[0];		/* 伸出方向预计流量 */
 	j1939->from_other_ecu_auxiliary_valve_estimated_flow[valve_number].retract_estimated_flow_standard = data[1];		/* 缩回方向预计流量 */
